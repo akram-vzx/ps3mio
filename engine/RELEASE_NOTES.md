@@ -1,6 +1,17 @@
-# ps3mio v0.8.0 beta
+# ps3mio v0.9.0
 
-First public beta build of ps3mio for the PlayStation 3: the Stremio experience on the Movian engine.
+> [!CAUTION]
+> **Please help me improve this app!**
+>
+> **If a bug happens:**
+>
+> 1. **Enable the log in the app settings** (Settings > Advanced > Enable log).
+> 2. **Restart the app.**
+> 3. **Trigger the bug.**
+> 4. **Copy the log from `/dev_hdd0/game/HTSS00004/USRDIR/ps3mio/log.txt` to your device.**
+> 5. **Don't forget to turn the log off afterwards.**
+>
+> **Send your issues on the [Issues page](https://github.com/akram-vzx/ps3mio/issues) together with the log file.**
 
 ## Files
 - `ps3mio.pkg` - the PS3 package.
@@ -10,12 +21,12 @@ First public beta build of ps3mio for the PlayStation 3: the Stremio experience 
 - Stremio-style interface: Board, Discover, Library, Search, Addons, Settings.
 - Login with your Stremio account and your own addons.
 - Torrent streaming with a 10 second buffer before playback starts and after every stall.
-- Arabic and English text with joined Arabic letters and right-to-left order (subtitles and interface).
-- Stremio-style player layout with a clock, and subtitle options inside the player (offset, size, white or yellow, outline, shadow).
-- Settings > Advanced > Enable log writes a log file to the ps3mio folder inside the app data folder (`/dev_hdd0/game/HTSS00004/USRDIR/ps3mio/log.txt`). Please attach it when you report a problem.
+- Arabic and English text with joined Arabic letters and right-to-left order, in the interface and in subtitles.
+- Stremio-style player: layout, icons and clock.
+- Subtitles grouped by language: open the subtitle menu and switch language with L2 / R2 (the buttons are shown next to the language name).
+- Subtitle options inside the player: offset (100 ms steps), size, white or yellow, outline and shadow.
 
 ## Notes
-- This is a beta, not a finished release.
+- Built from the same sources as the Android test build. Please report problems in the Issues tab.
 - The NTFS driver (reading NTFS-formatted USB drives) is left out of this build. Streaming over the network is not affected.
-- Built from the same sources as the Android test build. The first PS3 release has had very little testing on a real console, so please report problems in the Issues tab.
 - The Android APK is not part of the releases. It is built by the "Engine - Android APK" workflow and found under Actions > Artifacts.

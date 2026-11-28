@@ -398,16 +398,33 @@ if skin_dir:
             bg = bg.replace("pixmap:gradient:30,30,30:10,10,10", "pixmap:gradient:16,14,24:8,7,12")
             wr("glwskins/flat/background.view", bg)
 
-# ---- 8. mirror the log to a folder the user can reach (Download/ps3mio/log.txt) -------
+# ---- 8. mirror the log to a folder the user can reach (switch: Settings > Enable log) -------
 s = rd("src/trace.c")
 if s is not None and "ps3mio_fd" not in s:
     ok = True
     if "static int log_fd;" not in s:
         ok = False
     m_write = re.search(r'write\(log_fd, "\\n", 1\) != 1\) \{\n\s*close\(log_fd\);\n\s*log_fd = -1;\n\s*\}\n', s)
-    m_init = re.search(r'log_start_ts = arch_get_ts\(\);\n', s)
-    if ok and m_write and m_init:
-        mirror = """      if(ps3mio_fd != -1 && m7io_log_on) {
+    if ok and m_write:
+        mirror = """#if defined(__ANDROID__) || defined(PS3)
+      /* ps3mio: the log file is created only when the log is switched on (and only then truncated) */
+      if(m7io_log_on && ps3mio_fd == -1 && !ps3mio_tried) {
+#if defined(__ANDROID__)
+        static const char *dirs[] = {"/storage/emulated/0/Download/ps3mio", "/sdcard/Download/ps3mio", NULL};
+#else
+        static const char *dirs[] = {"/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
+#endif
+        int di;
+        ps3mio_tried = 1;
+        for(di = 0; dirs[di] != NULL && ps3mio_fd == -1; di++) {
+          char lp[PATH_MAX];
+          mkdir(dirs[di], 0777);
+          snprintf(lp, sizeof(lp), "%s/log.txt", dirs[di]);
+          ps3mio_fd = open(lp, O_CREAT | O_TRUNC | O_WRONLY, 0644);
+        }
+      }
+#endif
+      if(ps3mio_fd != -1 && m7io_log_on) {
         if(write(ps3mio_fd, buf3, strlen(buf3)) != (ssize_t)strlen(buf3) ||
            write(ps3mio_fd, buf2, strlen(buf2)) != (ssize_t)strlen(buf2) ||
            write(ps3mio_fd, s, strlen(s)) != (ssize_t)strlen(s) ||
@@ -418,28 +435,9 @@ if s is not None and "ps3mio_fd" not in s:
       }
 """
         s = s[:m_write.end()] + mirror + s[m_write.end():]
-        m_init = re.search(r'log_start_ts = arch_get_ts\(\);\n', s)
-        init = """#if defined(__ANDROID__) || defined(PS3)
-  {
-#if defined(__ANDROID__)
-    static const char *dirs[] = {"/storage/emulated/0/Download/ps3mio", "/sdcard/Download/ps3mio", NULL};
-#else
-    static const char *dirs[] = {"/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
-#endif
-    int di;
-    for(di = 0; dirs[di] != NULL && ps3mio_fd == -1; di++) {
-      char lp[PATH_MAX];
-      mkdir(dirs[di], 0777);
-      snprintf(lp, sizeof(lp), "%s/log.txt", dirs[di]);
-      ps3mio_fd = open(lp, O_CREAT | O_TRUNC | O_WRONLY, 0644);
-    }
-  }
-#endif
-"""
-        s = s[:m_init.end()] + init + s[m_init.end():]
-        s = s.replace("static int log_fd;", "static int log_fd;\nstatic int ps3mio_fd = -1;\nint m7io_log_on = 1;   /* Settings > Enable log (global.ps3mio.log) */", 1)
+        s = s.replace("static int log_fd;", "static int log_fd;\nstatic int ps3mio_fd = -1;\nstatic int ps3mio_tried;\nint m7io_log_on = 0;   /* Settings > Advanced > Enable log (global.ps3mio.log) */", 1)
         wr("src/trace.c", s)
-        print("ok  trace.c: log mirrored to Download/ps3mio/log.txt (PS3: usb/hdd ps3mio/log.txt)")
+        print("ok  trace.c: log.txt written only while Enable log is on")
     else:
         warn("trace.c: log markers not found (no log.txt mirror)")
 
@@ -1371,7 +1369,8 @@ if s is not None and "m7io_sub_color" not in s:
     s = s.replace('#include "misc/minmax.h"\n', '#include "misc/minmax.h"\n\nint m7io_sub_color;   /* 0 = white, 1 = yellow (subtitle colour chosen in the player) */\n', 1)
     old_delay = 'SETTING_TITLE(_p("Delay")),\n                 SETTING_RANGE(-600000, 600000),\n                 SETTING_STEP(500),\n                 SETTING_UNIT_CSTR("ms"),\n                 SETTING_CALLBACK(update_sv_delta, mp),'
     if old_delay in s:
-        s = s.replace(old_delay, old_delay.replace('_p("Delay")', '_p("Offset")'), 1)
+        # the value is in ms (update_sv_delta stores v * 1000 microseconds): one step = 100 ms
+        s = s.replace(old_delay, old_delay.replace('_p("Delay")', '_p("Offset")').replace('SETTING_STEP(500)', 'SETTING_STEP(100)'), 1)
     else:
         ok = False
     old_scale = 'SETTING_TITLE(_p("Scaling")),\n                 SETTING_RANGE(30, 500),'
@@ -1435,5 +1434,111 @@ if s is not None and "m7io_sub_color" not in s:
         print("ok  video_overlay.c: yellow subtitle colour")
     else:
         warn("video_overlay.c: colour marker not found (colour choice has no effect)")
+
+# ---- 19. subtitle colour / outline / shadow apply to the next line shown (no reload needed) -----
+s = rd("src/ui/glw/glw_video_overlay.c")
+if s is not None and "m7io_restyle" not in s:
+    ok = True
+    if '#include "subtitles/dvdspu.h"\n' in s:
+        s = s.replace('#include "subtitles/dvdspu.h"\n', '#include "subtitles/dvdspu.h"\n#include "subtitles/subtitles.h"\n#include "text/text.h"\n', 1)
+    else:
+        ok = False
+    fn = """/* ps3mio: the colour / outline / shadow codes were baked into the text when the subtitle file
+ * was parsed, so changing the settings needed a reload. Rewrite them when a line is shown. */
+static void
+m7io_restyle(uint32_t *t, int len)
+{
+  extern int m7io_sub_color;
+  int i;
+  for(i = 0; i < len && i < 8; i++) {
+    uint32_t c = t[i];
+    if((c & 0xffff0000) == TR_CODE_SHADOW)
+      t[i] = TR_CODE_SHADOW | subtitle_settings.shadow_displacement;
+    else if((c & 0xffff0000) == TR_CODE_OUTLINE)
+      t[i] = TR_CODE_OUTLINE | subtitle_settings.outline_size;
+    else if(i == 0 && (c & 0xff000000) == TR_CODE_COLOR)
+      t[i] = TR_CODE_COLOR | (m7io_sub_color ? 0x00FFFF : subtitle_settings.color);
+  }
+}
+
+"""
+    m = re.search(r'/\*\*\n \*\n \*/\nstatic void\ngvo_create_from_vo_text\(', s)
+    call = "  glw_gtb_set_caption_raw(w, vo->vo_text, vo->vo_text_length);\n"
+    if ok and m and call in s:
+        s = s[:m.start()] + fn + s[m.start():]
+        s = s.replace(call, "  m7io_restyle(vo->vo_text, vo->vo_text_length);\n" + call, 1)
+        wr("src/ui/glw/glw_video_overlay.c", s)
+        print("ok  glw_video_overlay.c: subtitle style applied when each line is shown")
+    else:
+        warn("glw_video_overlay.c: markers not found (style changes need a subtitle reload)")
+
+# ---- 20. PS3 pad: L2 / R2 switch the subtitle language while the subtitle menu is open -------------
+s = rd("src/ui/glw/glw_ps3.c")
+if s is not None and "m7io_subs_open" not in s:
+    old = """    if(gp->gp_seekmode == 0 || (gp->gp_seekmode == 1 && sel)) {
+      handle_seek(gp, i, 1,        pd->BTN_R2,       pd->PRE_R2);
+      handle_seek(gp, i, -1,       pd->BTN_L2,       pd->PRE_L2);
+    }
+"""
+    m = re.search(r'static void\nclear_btns\(void\)', s)
+    start = "  glw_ps3_mainloop(gp);\n"
+    if old in s and m and start in s:
+        s = s.replace(old, """    if(m7io_subs_open) {
+      /* ps3mio: with the subtitle menu open, L2 / R2 switch the subtitle language */
+      static int m7_l2, m7_r2;
+      if(pd->BTN_R2 && !m7_r2)
+        event_dispatch(event_create_action(ACTION_RIGHT));
+      if(pd->BTN_L2 && !m7_l2)
+        event_dispatch(event_create_action(ACTION_LEFT));
+      m7_r2 = pd->BTN_R2;
+      m7_l2 = pd->BTN_L2;
+    } else if(gp->gp_seekmode == 0 || (gp->gp_seekmode == 1 && sel)) {
+      handle_seek(gp, i, 1,        pd->BTN_R2,       pd->PRE_R2);
+      handle_seek(gp, i, -1,       pd->BTN_L2,       pd->PRE_L2);
+    }
+""", 1)
+        s = s[:m.start()] + """static int m7io_subs_open;   /* set by the skin (global.ps3mio.subs) while the subtitle menu is open */
+
+static void
+m7io_subs_cb(void *opaque, int v)
+{
+  m7io_subs_open = v > 0;
+}
+
+""" + s[m.start():]
+        s = s.replace(start, """  prop_subscribe(0,
+                 PROP_TAG_NAME("global", "ps3mio", "subs"),
+                 PROP_TAG_CALLBACK_INT, m7io_subs_cb, NULL,
+                 NULL);
+""" + start, 1)
+        wr("src/ui/glw/glw_ps3.c", s)
+        print("ok  glw_ps3.c: L2 / R2 switch the subtitle language in the subtitle menu")
+    else:
+        warn("glw_ps3.c: pad markers not found (L2 / R2 language switch inactive; the on-screen buttons still work)")
+
+# ---- 21. subtitle language names from the plugin (sl_count, sl0 ... sl11) -> player metadata -----
+s = rd("src/video/video_playback.c")
+if s is not None and "slcount" not in s:
+    marker = '    uint32_t u32;\n    if(!htsmsg_get_u32(m, "year", &u32)) {\n'
+    if marker in s:
+        s = s.replace(marker, """    {
+      /* ps3mio: names of the subtitle language pages, used by the subtitle menu */
+      uint32_t m7n = 0;
+      int m7i;
+      char m7k[16];
+      const char *m7s;
+      htsmsg_get_u32(m, "sl_count", &m7n);
+      prop_set(mp->mp_prop_metadata, "slcount", PROP_SET_INT, (int)m7n);
+      for(m7i = 0; m7i < 12 && m7i < (int)m7n; m7i++) {
+        snprintf(m7k, sizeof(m7k), "sl%d", m7i);
+        if((m7s = htsmsg_get_str(m, m7k)) != NULL)
+          prop_set(mp->mp_prop_metadata, m7k, PROP_SET_STRING, m7s);
+      }
+    }
+""" + marker, 1)
+        wr("src/video/video_playback.c", s)
+        print("ok  video_playback.c: subtitle language names passed to the player")
+    else:
+        warn("video_playback.c: metadata marker not found (subtitle language pages have no names)")
 
 print("done, %d warning(s)" % len(problems))

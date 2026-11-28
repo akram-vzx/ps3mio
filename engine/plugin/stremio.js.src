@@ -14,7 +14,7 @@
 
   var PFX = 'stremio:';
   var UA = 'ps3mio/0.3 (Stremio client)';
-  var VERSION = 'v0.8.0 beta';
+  var VERSION = 'v0.9.0';
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
   var DEFAULT_TRACKERS = [
@@ -40,7 +40,7 @@
     { section: 'Streaming', key: 'maxStreams', title: 'Streams shown per addon', def: '60', opts: [['20', '20'], ['40', '40'], ['60', '60'], ['100', '100']] },
     { section: 'Advanced', key: 'relay', title: 'HTTP relay prefix (only if HTTPS fails)', def: '', text: true },
     { section: 'Advanced', key: 'manual', title: 'Extra addon manifest URLs', def: '', text: true },
-    { section: 'Advanced', key: 'log', title: 'Enable log', def: '1', opts: [['1', 'On'], ['0', 'Off']] }
+    { section: 'Advanced', key: 'log', title: 'Enable log', def: '0', opts: [['0', 'Off'], ['1', 'On']] }
   ];
 
   // Settings > Buttons info (PS3 pad; on the phone test build the same actions use touch / the on-screen text)
@@ -71,7 +71,7 @@
   // Settings > Enable log: tells the engine (global.ps3mio.log) whether to write log.txt
   function applyLog() {
     try {
-      require('movian/prop').global.ps3mio.log = (cfgGet('log') === '0') ? 0 : 1;
+      require('movian/prop').global.ps3mio.log = (cfgGet('log') === '1') ? 1 : 0;
     } catch (e) {
       console.log('ps3mio: cannot set the log switch: ' + e);
     }
@@ -427,13 +427,13 @@
       if (!supports(a, 'subtitles', type, id)) return;
       var r = fetchJSON(resUrl(a, 'subtitles', type, id), { cache: 300 });
       if (!r || !r.subtitles) return;
-      r.subtitles.slice(0, 12).forEach(function (x) {
+      r.subtitles.slice(0, 60).forEach(function (x) {
         if (!x.url) return;
         out.push({ title: clean(x.lang || 'sub') + ' - ' + clean(a.m.name),
                    url: x.url, language: x.lang, source: clean(a.m.name) });
       });
     });
-    return dedupeSubs(out).slice(0, 24);
+    return dedupeSubs(out).slice(0, 200);
   }
 
   // The same subtitle URL can arrive from two addons (or from the stream itself). Movian identifies
@@ -446,6 +446,62 @@
       out.push(x);
     });
     return out;
+  }
+
+  // ---- subtitles grouped by language page (the player shows one language at a time: L2 / R2) ----
+  var LANG_NAMES = {
+    ara: 'Arabic', eng: 'English', fre: 'French', spa: 'Spanish', ger: 'German', ita: 'Italian',
+    por: 'Portuguese', tur: 'Turkish', rus: 'Russian', hin: 'Hindi', per: 'Persian', heb: 'Hebrew',
+    dut: 'Dutch', pol: 'Polish', swe: 'Swedish', nor: 'Norwegian', dan: 'Danish', fin: 'Finnish',
+    gre: 'Greek', rum: 'Romanian', hun: 'Hungarian', cze: 'Czech', bul: 'Bulgarian', ukr: 'Ukrainian',
+    chi: 'Chinese', jpn: 'Japanese', kor: 'Korean', ind: 'Indonesian', may: 'Malay', vie: 'Vietnamese',
+    tha: 'Thai', ben: 'Bengali', urd: 'Urdu', hrv: 'Croatian', srp: 'Serbian', slv: 'Slovenian',
+    alb: 'Albanian', bos: 'Bosnian', mac: 'Macedonian', lit: 'Lithuanian', lav: 'Latvian', est: 'Estonian'
+  };
+  var LANG_2TO3 = {
+    ar: 'ara', en: 'eng', fr: 'fre', es: 'spa', de: 'ger', it: 'ita', pt: 'por', tr: 'tur', ru: 'rus',
+    hi: 'hin', fa: 'per', he: 'heb', nl: 'dut', pl: 'pol', sv: 'swe', no: 'nor', da: 'dan', fi: 'fin',
+    el: 'gre', ro: 'rum', hu: 'hun', cs: 'cze', bg: 'bul', uk: 'ukr', zh: 'chi', ja: 'jpn', ko: 'kor',
+    id: 'ind', ms: 'may', vi: 'vie', th: 'tha', bn: 'ben', ur: 'urd', hr: 'hrv', sr: 'srp', sl: 'slv',
+    sq: 'alb', bs: 'bos', mk: 'mac', lt: 'lit', lv: 'lav', et: 'est',
+    fra: 'fre', deu: 'ger', nld: 'dut', ces: 'cze', zho: 'chi', ron: 'rum', ell: 'gre', fas: 'per',
+    sqi: 'alb', mkd: 'mac', msa: 'may'
+  };
+
+  function langKey(l) {
+    var k = String(l || '').toLowerCase().replace(/[^a-z]/g, '').substr(0, 3);
+    if (!k) return 'und';
+    return LANG_2TO3[k] || LANG_2TO3[k.substr(0, 2)] || k;
+  }
+
+  function langName(k) {
+    return LANG_NAMES[k] || (k === 'und' ? 'Other' : k.toUpperCase());
+  }
+
+  // Arabic first, then English, then the others by name. At most 12 language pages.
+  function paginateSubs(list) {
+    var groups = {}, order = [];
+    list.forEach(function (x) {
+      var k = langKey(x.language);
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(x);
+    });
+    var pri = { ara: 0, eng: 1 };
+    order.sort(function (a, b) {
+      var pa = pri[a] === undefined ? 9 : pri[a], pb = pri[b] === undefined ? 9 : pri[b];
+      if (pa !== pb) return pa - pb;
+      var na = langName(a).toLowerCase(), nb = langName(b).toLowerCase();
+      return na < nb ? -1 : (na > nb ? 1 : 0);
+    });
+    order = order.slice(0, 12);
+    var subs = [], names = [];
+    order.forEach(function (k, i) {
+      names.push(langName(k));
+      groups[k].forEach(function (x) {
+        subs.push({ title: x.title, url: x.url, language: x.language, source: 'p' + i });
+      });
+    });
+    return { subs: subs, names: names };
   }
 
   function seasonEpisodeOf(id) {
@@ -769,17 +825,20 @@
 
     function videoItem(url, row, s) {
       if (subs === null) subs = gatherSubs(type, id);
+      var sp = paginateSubs(dedupeSubs((s.subtitles && s.subtitles.length ? s.subtitles.map(function (x) {
+        return { title: clean(x.lang || 'sub'), url: x.url, language: x.lang, source: 'stream' };
+      }) : []).concat(subs)));
       var vp = {
         title: clean(title),
         canonicalUrl: url,
         sources: [{ url: url }],
-        subtitles: dedupeSubs((s.subtitles && s.subtitles.length ? s.subtitles.map(function (x) {
-          return { title: clean(x.lang || 'sub'), url: x.url, language: x.lang, source: 'stream' };
-        }) : []).concat(subs)),
+        subtitles: sp.subs,
+        sl_count: sp.names.length,
         no_fs_scan: 1,
         no_subtitle_scan: 1,
         ps3mio: { seekBack: cfg.seekBack, seekFwd: cfg.seekFwd, resume: cfg.resume }
       };
+      sp.names.forEach(function (n, i) { vp['sl' + i] = n; });
       if (m0 && m0.logo) vp.logo = img(m0.logo);
       if (m0 && (m0.background || m0.poster)) vp.backdrop = img(m0.background || m0.poster);
       if (se) { vp.season = se.season; vp.episode = se.episode; }

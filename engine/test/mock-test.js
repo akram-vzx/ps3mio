@@ -197,6 +197,11 @@ assert(codecCheck('Movie.2020.1080p.BluRay.x265-GRP.mkv') === 'x265' && codecChe
 assert(vids[0].md.title.indexOf('Seeds') < 0, 'title no longer repeats the seeders line');
 var subUrls = JSON.parse(vids[1].url.substr(12)).subtitles.map(function (x) { return x.url; });
 assert(subUrls.indexOf('https://s/a.srt') >= 0 && subUrls.length === subUrls.filter(function (u, i) { return subUrls.indexOf(u) === i; }).length, 'subtitle URLs are unique');
+var vpp = JSON.parse(vids[1].url.substr(12));
+assert(vpp.sl_count >= 2 && vpp.sl0 === 'Arabic' && vpp.sl1 === 'English', 'subtitle language pages: Arabic first, then English');
+assert(vpp.subtitles.every(function (z) { return /^p\d+$/.test(z.source); }), 'every subtitle belongs to a language page');
+var arPage = vpp.subtitles.filter(function (z) { return z.url === 'https://s/a.srt'; })[0];
+assert(arPage && arPage.source === 'p0', 'Arabic subtitle sits on page p0');
 var setPg = open('stremio:settings');
 assert(!setPg.items.some(function (i) { return i.md && /Language/.test(i.md.title || ''); }), 'no interface language option');
 assert(setPg.items.some(function (i) { return i.passive && i.md.title === 'Buttons info'; }), 'buttons info section in settings');
@@ -223,12 +228,12 @@ assert(set2.items.some(function (i) { return /Seek back step:\s+20 s/.test((i.md
 var c2 = open('stremio:cfg:relay');
 assert(c2.redirected === 'stremio:settings' && store.cfg_relay === 'heat', 'text setting via dialog');
 store.cfg_relay = '';
-assert(set2.items.some(function (i) { return /Enable log:\s+On/.test((i.md || {}).title || ''); }) && logProp.log === 1, 'Enable log setting shown, engine told "on" at start');
+assert(set2.items.some(function (i) { return /Enable log:\s+Off/.test((i.md || {}).title || ''); }) && logProp.log === 0, 'Enable log is Off by default, engine told "off" at start');
 var c3 = open('stremio:cfg:log');
-assert(store.cfg_log === '0' && logProp.log === 0, 'Enable log switches the engine flag off');
+assert(store.cfg_log === '1' && logProp.log === 1, 'Enable log switches the engine flag on');
 var vers = open('stremio:settings');
-assert(vers.items.some(function (i) { return /ps3mio v0\.8\.0 beta/.test((i.md || {}).title || ''); }), 'version v0.8.0 beta shown in settings');
-store.cfg_log = '1';
+assert(vers.items.some(function (i) { return /ps3mio v0\.9\.0/.test((i.md || {}).title || ''); }), 'version shown in settings');
+store.cfg_log = '0';
 var rf = open('stremio:refresh');
 assert(rf.redirected === 'stremio:start', 'refresh returns to board');
 var lo = open('stremio:logout');

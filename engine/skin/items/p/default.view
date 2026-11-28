@@ -6,7 +6,8 @@ widget(container_y, {
   onEvent(activate, navOpen($self.url, void, $self, $parent.model, void, $parent.url));
 
   widget(container_z, {
-    widget(quad, {
+    widget(image, {
+      source: "skin://icons/m7_posterhl.svg";
       color: [0.48, 0.36, 0.96];
       alpha: iir(isNavFocused() + isHovered(), 6);
     });
@@ -14,8 +15,13 @@ widget(container_y, {
     widget(image, {
       margin: 0.2em;
       aspectConstraint: true;
+      cornerRadius: 14;
       source: $self.metadata.icon ?? "skin://icons/ic_help_48px.svg";
     });
+  });
+
+  widget(dummy, {
+    height: 0.35em;
   });
 
   widget(label, {

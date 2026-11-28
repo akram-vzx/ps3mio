@@ -5,7 +5,8 @@ widget(container_z, {
   focusable: true;
   onEvent(activate, navOpen($self.url, void, $self));
 
-  widget(quad, {
+  widget(image, {
+    source: "skin://icons/m7_posterhl.svg";
     color: [0.48, 0.36, 0.96];
     alpha: iir(isNavFocused() + isHovered(), 6);
   });
@@ -17,6 +18,11 @@ widget(container_z, {
       source: $self.metadata.icon;
       width: 9em;
       height: 13.5em;
+      cornerRadius: 14;
+    });
+
+    widget(dummy, {
+      height: 0.45em;
     });
 
     widget(label, {

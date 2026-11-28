@@ -1,0 +1,148 @@
+#import "skin://theme.view"
+
+// ps3mio: subtitles grouped by language. L2 / R2 (PS3 pad; on Android tap the buttons) switch language.
+widget(container_y, {
+  id: "osd_subs";
+
+  // tells the PS3 pad code that L2 / R2 now mean "previous / next language"
+  delta($core.ps3mio.subs, isVisible());
+
+  widget(label, {
+    style: "osdsettingtitle";
+    height: 3em;
+    align: center;
+    caption: _("Subtitles");
+    size: 1.5em;
+  });
+
+  onEvent(back, {
+    $clone.osdpage = 0;
+    focus("subtitles-btn");
+  }, $clone.osdpage);
+
+  onEvent(left, {
+    $self.model.subpage = select(($self.model.subpage ?? 0) > 0, ($self.model.subpage ?? 0) - 1, $self.media.metadata.slcount - 1);
+  }, $self.media.metadata.slcount > 1);
+
+  onEvent(right, {
+    $self.model.subpage = select(($self.model.subpage ?? 0) + 1 < $self.media.metadata.slcount, ($self.model.subpage ?? 0) + 1, 0);
+  }, $self.media.metadata.slcount > 1);
+
+  // language switch row:  [L2]  Arabic  [R2]
+  widget(container_x, {
+    hidden: !($self.media.metadata.slcount > 1);
+    height: 3em;
+    spacing: 0.5em;
+    padding: [0.5em, 0.2em];
+
+    widget(container_z, {
+      width: 4em;
+      focusable: true;
+      ListItemHighlight();
+      onEvent(activate, {
+        $self.model.subpage = select(($self.model.subpage ?? 0) > 0, ($self.model.subpage ?? 0) - 1, $self.media.metadata.slcount - 1);
+      });
+      widget(label, {
+        align: center;
+        caption: "L2";
+        size: 1.3em;
+      });
+    });
+
+    widget(label, {
+      filterConstraintX: true;
+      align: center;
+      size: 1.5em;
+      ellipsize: true;
+      caption: select(($self.model.subpage ?? 0) == 0, $self.media.metadata.sl0, select(($self.model.subpage ?? 0) == 1, $self.media.metadata.sl1, select(($self.model.subpage ?? 0) == 2, $self.media.metadata.sl2, select(($self.model.subpage ?? 0) == 3, $self.media.metadata.sl3, select(($self.model.subpage ?? 0) == 4, $self.media.metadata.sl4, select(($self.model.subpage ?? 0) == 5, $self.media.metadata.sl5, select(($self.model.subpage ?? 0) == 6, $self.media.metadata.sl6, select(($self.model.subpage ?? 0) == 7, $self.media.metadata.sl7, select(($self.model.subpage ?? 0) == 8, $self.media.metadata.sl8, select(($self.model.subpage ?? 0) == 9, $self.media.metadata.sl9, select(($self.model.subpage ?? 0) == 10, $self.media.metadata.sl10, $self.media.metadata.sl11)))))))))));
+    });
+
+    widget(container_z, {
+      width: 4em;
+      focusable: true;
+      ListItemHighlight();
+      onEvent(activate, {
+        $self.model.subpage = select(($self.model.subpage ?? 0) + 1 < $self.media.metadata.slcount, ($self.model.subpage ?? 0) + 1, 0);
+      });
+      widget(label, {
+        align: center;
+        caption: "R2";
+        size: 1.3em;
+      });
+    });
+  });
+
+  widget(container_x, {
+    widget(list_y, {
+      id: "list";
+
+      cloner($self.media.subtitle.sorted, container_z, {
+
+        // only the tracks of the language page shown (embedded / unpaged tracks always show)
+        hidden: select($parent.media.metadata.slcount > 1 &&
+                       ($self.source == "p0" || $self.source == "p1" || $self.source == "p2" || $self.source == "p3" || $self.source == "p4" || $self.source == "p5" || $self.source == "p6" || $self.source == "p7" || $self.source == "p8" || $self.source == "p9" || $self.source == "p10" || $self.source == "p11") &&
+                       $self.source != "p" + ($parent.model.subpage ?? 0), true, false);
+
+        height: 2.5em;
+        ListItemHighlight();
+        ListItemBevel();
+
+        focusable: true;
+        onEvent(activate, deliverEvent($parent.control,
+                                       selectSubtitleTrack($self.url)));
+
+        widget(container_x, {
+          padding: [0.5em, 0];
+
+          widget(icon, {
+	    source: "skin://icons/ic_favorite_48px.svg";
+	    alpha: iir($self.url == $parent.media.subtitle.current &&
+                       $parent.media.subtitle.manual, 4);
+            style: "NavSelectedText";
+	  });
+
+          widget(icon, {
+	    source: "skin://icons/ic_check_48px.svg";
+	    alpha: iir($self.url == $parent.media.subtitle.current, 4);
+            style: "NavSelectedText";
+	  });
+
+          widget(container_y, {
+            padding: [0.5em, 0, 0, 0];
+            align: center;
+
+            widget(container_x, {
+              widget(label, {
+                filterConstraintX: true;
+                caption: $self.title;
+                style: "NavSelectedTextSecondary";
+              });
+
+              widget(label, {
+                filterConstraintX: true;
+                caption: $self.longformat;
+                style: "NavSelectedTextSecondary";
+              });
+            });
+            widget(container_x, {
+              widget(label, {
+                filterConstraintX: true;
+                caption: $self.language;
+                style: "NavSelectedTextSecondary";
+              });
+            });
+          });
+        });
+      });
+    });
+    widget(slider_y, {
+      bind("list");
+      width: 4;
+      focusable: canScroll();
+      alpha: iir(canScroll(), 16);
+      widget(quad, {
+	alpha: 1;
+      });
+    });
+  });
+});

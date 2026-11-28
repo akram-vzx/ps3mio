@@ -116,6 +116,8 @@ The Android build is the same engine, player and interface as the PS3 build, so 
 - [x] Player layout and icons redesigned to match Stremio
 - [x] Subtitle options inside the player: offset, size, white or yellow, outline, shadow
 - [x] Enable log switch in Settings
+- [x] Subtitles grouped by language, switched with L2 / R2
+- [x] Rounded posters and highlights
 - [ ] Testing on a real PS3
 
 See the [open issues](https://github.com/akram-vzx/ps3mio/issues) for known problems.

@@ -6,7 +6,8 @@
     height: 3em;
     onEvent(activate, navOpen(URL));
 
-    widget(quad, {
+    widget(image, {
+      source: "skin://icons/m7_navhl.svg";
       color: [0.48, 0.36, 0.96];
       alpha: 0.85 * iir(isNavFocused() + isHovered(), 6) + 0.3 * ($self.model.metadata.nav == ID);
     });
