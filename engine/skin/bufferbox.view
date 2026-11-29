@@ -1,0 +1,49 @@
+// ps3mio - buffering indicator: a half transparent rounded box with a hollow purple ring that
+// fills with the buffer (and turns once per second so the user can see the app is alive),
+// and "Buffering NN%" under it.   BUFFER_BOX(fraction 0 .. 1)
+
+#define BUFFER_BOX(PCT) {
+  widget(container_z, {
+    align: center;
+    width: 15em;
+    height: 14em;
+
+    widget(image, {
+      source: "skin://icons/m7_box.svg";
+      color: 0;
+      alpha: 0.6;
+    });
+
+    widget(container_y, {
+      align: center;
+      padding: [1em, 1em];
+
+      space(1);
+
+      widget(container_z, {
+        align: center;
+        width: 7em;
+        height: 7em;
+        // M7RING-BEGIN
+        widget(ring, {
+          fill: PCT;
+          color1: [0.48, 0.36, 0.96];
+        });
+        // M7RING-END
+      });
+
+      widget(dummy, {
+        height: 0.8em;
+      });
+
+      widget(label, {
+        align: center;
+        size: 1.6em;
+        shadow: true;
+        caption: "Buffering " + fmt("%d", PCT * 100) + "%";
+      });
+
+      space(1);
+    });
+  });
+}

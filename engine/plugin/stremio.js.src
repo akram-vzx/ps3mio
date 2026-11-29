@@ -14,7 +14,7 @@
 
   var PFX = 'stremio:';
   var UA = 'ps3mio/0.3 (Stremio client)';
-  var VERSION = 'v0.9.0';
+  var VERSION = 'v0.9.1';
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
   var DEFAULT_TRACKERS = [
@@ -30,6 +30,42 @@
   var LOGO = (typeof Plugin !== 'undefined' && Plugin.path) ? Plugin.path + 'logo.png' : null;
 
   // ------------------------------------------------------------------
+  // ---- languages (same list and 3-letter codes as Stremio) ----
+  var LANG_NAMES = {
+    ara: 'Arabic', eng: 'English', fre: 'French', spa: 'Spanish', ger: 'German', ita: 'Italian',
+    por: 'Portuguese', tur: 'Turkish', rus: 'Russian', hin: 'Hindi', per: 'Persian', heb: 'Hebrew',
+    dut: 'Dutch', pol: 'Polish', swe: 'Swedish', nor: 'Norwegian', dan: 'Danish', fin: 'Finnish',
+    gre: 'Greek', rum: 'Romanian', hun: 'Hungarian', cze: 'Czech', bul: 'Bulgarian', ukr: 'Ukrainian',
+    chi: 'Chinese', jpn: 'Japanese', kor: 'Korean', ind: 'Indonesian', may: 'Malay', vie: 'Vietnamese',
+    tha: 'Thai', ben: 'Bengali', urd: 'Urdu', hrv: 'Croatian', srp: 'Serbian', slv: 'Slovenian',
+    alb: 'Albanian', bos: 'Bosnian', mac: 'Macedonian', lit: 'Lithuanian', lav: 'Latvian', est: 'Estonian',
+    slo: 'Slovak', ice: 'Icelandic', cat: 'Catalan', baq: 'Basque', glg: 'Galician', geo: 'Georgian',
+    arm: 'Armenian', aze: 'Azerbaijani', kaz: 'Kazakh', tam: 'Tamil', tel: 'Telugu', mal: 'Malayalam',
+    mar: 'Marathi', nep: 'Nepali', sin: 'Sinhala', fil: 'Filipino', afr: 'Afrikaans', swa: 'Swahili'
+  };
+  var LANG_2TO3 = {
+    ar: 'ara', en: 'eng', fr: 'fre', es: 'spa', de: 'ger', it: 'ita', pt: 'por', tr: 'tur', ru: 'rus',
+    hi: 'hin', fa: 'per', he: 'heb', nl: 'dut', pl: 'pol', sv: 'swe', no: 'nor', da: 'dan', fi: 'fin',
+    el: 'gre', ro: 'rum', hu: 'hun', cs: 'cze', bg: 'bul', uk: 'ukr', zh: 'chi', ja: 'jpn', ko: 'kor',
+    id: 'ind', ms: 'may', vi: 'vie', th: 'tha', bn: 'ben', ur: 'urd', hr: 'hrv', sr: 'srp', sl: 'slv',
+    sq: 'alb', bs: 'bos', mk: 'mac', lt: 'lit', lv: 'lav', et: 'est', sk: 'slo', is: 'ice', ca: 'cat',
+    eu: 'baq', gl: 'glg', ka: 'geo', hy: 'arm', az: 'aze', kk: 'kaz', ta: 'tam', te: 'tel', ml: 'mal',
+    mr: 'mar', ne: 'nep', si: 'sin', tl: 'fil', af: 'afr', sw: 'swa',
+    fra: 'fre', deu: 'ger', nld: 'dut', ces: 'cze', zho: 'chi', ron: 'rum', ell: 'gre', fas: 'per',
+    sqi: 'alb', mkd: 'mac', msa: 'may', slk: 'slo', isl: 'ice', eus: 'baq', kat: 'geo', hye: 'arm'
+  };
+
+  function langKey(l) {
+    var k = String(l || '').toLowerCase().replace(/[^a-z]/g, '').substr(0, 3);
+    if (!k) return 'und';
+    return LANG_2TO3[k] || LANG_2TO3[k.substr(0, 2)] || k;
+  }
+
+  // option list for the two language settings: None first, then by name
+  var LANG_OPTS = [['none', 'None']].concat(Object.keys(LANG_NAMES).sort(function (a, b) {
+    return LANG_NAMES[a] < LANG_NAMES[b] ? -1 : (LANG_NAMES[a] > LANG_NAMES[b] ? 1 : 0);
+  }).map(function (k) { return [k, LANG_NAMES[k]]; }));
+
   // Stremio settings (the app's own settings page, stored in the plugin store)
   // ------------------------------------------------------------------
   var SEEKS = [['5', '5 s'], ['10', '10 s'], ['15', '15 s'], ['20', '20 s'], ['30', '30 s'], ['60', '60 s']];
@@ -37,6 +73,9 @@
     { section: 'Player', key: 'seekBack', title: 'Seek back step', def: '15', opts: SEEKS },
     { section: 'Player', key: 'seekFwd', title: 'Seek forward step', def: '30', opts: SEEKS },
     { section: 'Player', key: 'resume', title: 'Resume playback', def: '1', opts: [['1', 'Always'], ['2', 'Ask'], ['0', 'Never']] },
+    { section: 'Subtitles', key: 'subLang', title: 'Preferred subtitles language', def: 'eng', opts: LANG_OPTS },
+    { section: 'Subtitles', key: 'subLang2', title: 'Second preferred subtitles language', def: 'none', opts: LANG_OPTS },
+    { section: 'Subtitles', key: 'subOnly', title: 'Show only preferred languages on subtitles', def: '0', opts: [['0', 'Off'], ['1', 'On']] },
     { section: 'Streaming', key: 'maxStreams', title: 'Streams shown per addon', def: '60', opts: [['20', '20'], ['40', '40'], ['60', '60'], ['100', '100']] },
     { section: 'Advanced', key: 'relay', title: 'HTTP relay prefix (only if HTTPS fails)', def: '', text: true },
     { section: 'Advanced', key: 'manual', title: 'Extra addon manifest URLs', def: '', text: true },
@@ -448,60 +487,27 @@
     return out;
   }
 
-  // ---- subtitles grouped by language page (the player shows one language at a time: L2 / R2) ----
-  var LANG_NAMES = {
-    ara: 'Arabic', eng: 'English', fre: 'French', spa: 'Spanish', ger: 'German', ita: 'Italian',
-    por: 'Portuguese', tur: 'Turkish', rus: 'Russian', hin: 'Hindi', per: 'Persian', heb: 'Hebrew',
-    dut: 'Dutch', pol: 'Polish', swe: 'Swedish', nor: 'Norwegian', dan: 'Danish', fin: 'Finnish',
-    gre: 'Greek', rum: 'Romanian', hun: 'Hungarian', cze: 'Czech', bul: 'Bulgarian', ukr: 'Ukrainian',
-    chi: 'Chinese', jpn: 'Japanese', kor: 'Korean', ind: 'Indonesian', may: 'Malay', vie: 'Vietnamese',
-    tha: 'Thai', ben: 'Bengali', urd: 'Urdu', hrv: 'Croatian', srp: 'Serbian', slv: 'Slovenian',
-    alb: 'Albanian', bos: 'Bosnian', mac: 'Macedonian', lit: 'Lithuanian', lav: 'Latvian', est: 'Estonian'
-  };
-  var LANG_2TO3 = {
-    ar: 'ara', en: 'eng', fr: 'fre', es: 'spa', de: 'ger', it: 'ita', pt: 'por', tr: 'tur', ru: 'rus',
-    hi: 'hin', fa: 'per', he: 'heb', nl: 'dut', pl: 'pol', sv: 'swe', no: 'nor', da: 'dan', fi: 'fin',
-    el: 'gre', ro: 'rum', hu: 'hun', cs: 'cze', bg: 'bul', uk: 'ukr', zh: 'chi', ja: 'jpn', ko: 'kor',
-    id: 'ind', ms: 'may', vi: 'vie', th: 'tha', bn: 'ben', ur: 'urd', hr: 'hrv', sr: 'srp', sl: 'slv',
-    sq: 'alb', bs: 'bos', mk: 'mac', lt: 'lit', lv: 'lav', et: 'est',
-    fra: 'fre', deu: 'ger', nld: 'dut', ces: 'cze', zho: 'chi', ron: 'rum', ell: 'gre', fas: 'per',
-    sqi: 'alb', mkd: 'mac', msa: 'may'
-  };
-
-  function langKey(l) {
-    var k = String(l || '').toLowerCase().replace(/[^a-z]/g, '').substr(0, 3);
-    if (!k) return 'und';
-    return LANG_2TO3[k] || LANG_2TO3[k.substr(0, 2)] || k;
+  // ---- subtitle ranking: preferred / second preferred language first, optional "only these" ----
+  function prefKey(k) {
+    var v = cfgGet(k);
+    return (!v || v === 'none') ? '' : v;
   }
 
-  function langName(k) {
-    return LANG_NAMES[k] || (k === 'und' ? 'Other' : k.toUpperCase());
-  }
-
-  // Arabic first, then English, then the others by name. At most 12 language pages.
-  function paginateSubs(list) {
-    var groups = {}, order = [];
-    list.forEach(function (x) {
+  function rankSubs(list) {
+    var p1 = prefKey('subLang'), p2 = prefKey('subLang2');
+    var only = cfgGet('subOnly') === '1' && (p1 || p2);
+    var out = [];
+    list.forEach(function (x, i) {
       var k = langKey(x.language);
-      if (!groups[k]) { groups[k] = []; order.push(k); }
-      groups[k].push(x);
+      var rank = (p1 && k === p1) ? 0 : ((p2 && k === p2) ? 1 : 2);
+      if (only && rank === 2) return;
+      out.push({ x: x, rank: rank, i: i });
     });
-    var pri = { ara: 0, eng: 1 };
-    order.sort(function (a, b) {
-      var pa = pri[a] === undefined ? 9 : pri[a], pb = pri[b] === undefined ? 9 : pri[b];
-      if (pa !== pb) return pa - pb;
-      var na = langName(a).toLowerCase(), nb = langName(b).toLowerCase();
-      return na < nb ? -1 : (na > nb ? 1 : 0);
+    out.sort(function (a, b) { return a.rank !== b.rank ? a.rank - b.rank : a.i - b.i; });
+    return out.map(function (e) {
+      return { title: e.x.title, url: e.x.url, language: e.x.language, source: e.x.source,
+               score: 90000 + (e.rank === 0 ? 9000 : (e.rank === 1 ? 5000 : 0)) };
     });
-    order = order.slice(0, 12);
-    var subs = [], names = [];
-    order.forEach(function (k, i) {
-      names.push(langName(k));
-      groups[k].forEach(function (x) {
-        subs.push({ title: x.title, url: x.url, language: x.language, source: 'p' + i });
-      });
-    });
-    return { subs: subs, names: names };
   }
 
   function seasonEpisodeOf(id) {
@@ -825,20 +831,18 @@
 
     function videoItem(url, row, s) {
       if (subs === null) subs = gatherSubs(type, id);
-      var sp = paginateSubs(dedupeSubs((s.subtitles && s.subtitles.length ? s.subtitles.map(function (x) {
+      var subList = rankSubs(dedupeSubs((s.subtitles && s.subtitles.length ? s.subtitles.map(function (x) {
         return { title: clean(x.lang || 'sub'), url: x.url, language: x.lang, source: 'stream' };
       }) : []).concat(subs)));
       var vp = {
         title: clean(title),
         canonicalUrl: url,
         sources: [{ url: url }],
-        subtitles: sp.subs,
-        sl_count: sp.names.length,
+        subtitles: subList,
         no_fs_scan: 1,
         no_subtitle_scan: 1,
         ps3mio: { seekBack: cfg.seekBack, seekFwd: cfg.seekFwd, resume: cfg.resume }
       };
-      sp.names.forEach(function (n, i) { vp['sl' + i] = n; });
       if (m0 && m0.logo) vp.logo = img(m0.logo);
       if (m0 && (m0.background || m0.poster)) vp.backdrop = img(m0.background || m0.poster);
       if (se) { vp.season = se.season; vp.episode = se.episode; }

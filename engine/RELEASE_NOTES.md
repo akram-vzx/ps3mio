@@ -1,4 +1,4 @@
-# ps3mio v0.9.0
+# ps3mio v0.9.1
 
 > [!CAUTION]
 > **Please help me improve this app!**
@@ -23,7 +23,8 @@
 - Torrent streaming with a 10 second buffer before playback starts and after every stall.
 - Arabic and English text with joined Arabic letters and right-to-left order, in the interface and in subtitles.
 - Stremio-style player: layout, icons and clock.
-- Subtitles grouped by language: open the subtitle menu and switch language with L2 / R2 (the buttons are shown next to the language name).
+- Subtitle language settings in the app settings: preferred language, second preferred language, and an option to show only the preferred languages.
+- A circular buffering indicator with the buffer percentage.
 - Subtitle options inside the player: offset (100 ms steps), size, white or yellow, outline and shadow.
 
 ## Notes

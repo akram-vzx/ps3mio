@@ -1,4 +1,5 @@
 #import "skin://theme.view"
+#import "skin://bufferbox.view"
 #import "skin://styles/style_list.view"
 
 
@@ -446,6 +447,14 @@ widget(container_z, {
     });
   });
 
+
+  // buffering ring while the player waits for its buffer (loading.view shows it before the first frame)
+  widget(container_y, {
+    hidden: !($self.media.pausereason == "Buffering" && !$self.media.loading);
+    space(1);
+    BUFFER_BOX(select(isVoid($self.model.pct), 0, $self.model.pct));
+    space(1);
+  });
 
   widget(container_y, {
     align: top;

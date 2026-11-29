@@ -389,7 +389,7 @@ if skin_dir:
         if v is not None and "splashTitle" not in v:
             old = "$self.model.loading = $self.media.loading;"
             if old in v:
-                v = v.replace(old, old + "\n$self.model.splashTitle = $self.media.metadata.title;\n$self.model.logo = $self.media.metadata.logo;\n$self.model.backdrop = $self.media.metadata.backdrop;\n$self.model.wipe = select($self.media.buffer.limit > 0, select($self.media.buffer.current > $self.media.buffer.limit, 1, $self.media.buffer.current / $self.media.buffer.limit), 0);", 1)
+                v = v.replace(old, old + "\n$self.model.splashTitle = $self.media.metadata.title;\n$self.model.logo = $self.media.metadata.logo;\n$self.model.backdrop = $self.media.metadata.backdrop;\n$self.model.pct = clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1);", 1)
                 wr("glwskins/flat/pages/video.view", v)
             else:
                 warn("video.view: loading assignment not found (no splash)")
@@ -1472,73 +1472,59 @@ m7io_restyle(uint32_t *t, int len)
     else:
         warn("glw_video_overlay.c: markers not found (style changes need a subtitle reload)")
 
-# ---- 20. PS3 pad: L2 / R2 switch the subtitle language while the subtitle menu is open -------------
-s = rd("src/ui/glw/glw_ps3.c")
-if s is not None and "m7io_subs_open" not in s:
-    old = """    if(gp->gp_seekmode == 0 || (gp->gp_seekmode == 1 && sel)) {
-      handle_seek(gp, i, 1,        pd->BTN_R2,       pd->PRE_R2);
-      handle_seek(gp, i, -1,       pd->BTN_L2,       pd->PRE_L2);
-    }
-"""
-    m = re.search(r'static void\nclear_btns\(void\)', s)
-    start = "  glw_ps3_mainloop(gp);\n"
-    if old in s and m and start in s:
-        s = s.replace(old, """    if(m7io_subs_open) {
-      /* ps3mio: with the subtitle menu open, L2 / R2 switch the subtitle language */
-      static int m7_l2, m7_r2;
-      if(pd->BTN_R2 && !m7_r2)
-        event_dispatch(event_create_action(ACTION_RIGHT));
-      if(pd->BTN_L2 && !m7_l2)
-        event_dispatch(event_create_action(ACTION_LEFT));
-      m7_r2 = pd->BTN_R2;
-      m7_l2 = pd->BTN_L2;
-    } else if(gp->gp_seekmode == 0 || (gp->gp_seekmode == 1 && sel)) {
-      handle_seek(gp, i, 1,        pd->BTN_R2,       pd->PRE_R2);
-      handle_seek(gp, i, -1,       pd->BTN_L2,       pd->PRE_L2);
-    }
-""", 1)
-        s = s[:m.start()] + """static int m7io_subs_open;   /* set by the skin (global.ps3mio.subs) while the subtitle menu is open */
-
-static void
-m7io_subs_cb(void *opaque, int v)
-{
-  m7io_subs_open = v > 0;
-}
-
-""" + s[m.start():]
-        s = s.replace(start, """  prop_subscribe(0,
-                 PROP_TAG_NAME("global", "ps3mio", "subs"),
-                 PROP_TAG_CALLBACK_INT, m7io_subs_cb, NULL,
-                 NULL);
-""" + start, 1)
-        wr("src/ui/glw/glw_ps3.c", s)
-        print("ok  glw_ps3.c: L2 / R2 switch the subtitle language in the subtitle menu")
-    else:
-        warn("glw_ps3.c: pad markers not found (L2 / R2 language switch inactive; the on-screen buttons still work)")
-
-# ---- 21. subtitle language names from the plugin (sl_count, sl0 ... sl11) -> player metadata -----
+# ---- 20. subtitle base score from the plugin (preferred language = higher score) ---------------
 s = rd("src/video/video_playback.c")
-if s is not None and "slcount" not in s:
-    marker = '    uint32_t u32;\n    if(!htsmsg_get_u32(m, "year", &u32)) {\n'
-    if marker in s:
-        s = s.replace(marker, """    {
-      /* ps3mio: names of the subtitle language pages, used by the subtitle menu */
-      uint32_t m7n = 0;
-      int m7i;
-      char m7k[16];
-      const char *m7s;
-      htsmsg_get_u32(m, "sl_count", &m7n);
-      prop_set(mp->mp_prop_metadata, "slcount", PROP_SET_INT, (int)m7n);
-      for(m7i = 0; m7i < 12 && m7i < (int)m7n; m7i++) {
-        snprintf(m7k, sizeof(m7k), "sl%d", m7i);
-        if((m7s = htsmsg_get_str(m, m7k)) != NULL)
-          prop_set(mp->mp_prop_metadata, m7k, PROP_SET_STRING, m7s);
-      }
-    }
-""" + marker, 1)
+if s is not None and '"score"' not in s:
+    old = """        const char *source = htsmsg_get_str(sub, "source");
+
+        mp_add_track(mp->mp_prop_subtitle_tracks, title, url, 
+                     NULL, NULL, lang, source, NULL, 90000, 1);"""
+    if old in s:
+        s = s.replace(old, """        const char *source = htsmsg_get_str(sub, "source");
+        /* ps3mio: the plugin ranks subtitles (preferred / second preferred language) */
+        int m7score = htsmsg_get_u32_or_default(sub, "score", 90000);
+
+        mp_add_track(mp->mp_prop_subtitle_tracks, title, url, 
+                     NULL, NULL, lang, source, NULL, m7score, 1);""", 1)
         wr("src/video/video_playback.c", s)
-        print("ok  video_playback.c: subtitle language names passed to the player")
+        print("ok  video_playback.c: subtitle score from the plugin")
     else:
-        warn("video_playback.c: metadata marker not found (subtitle language pages have no names)")
+        warn("video_playback.c: subtitle marker not found (preferred language only sorts the list)")
+
+# ---- 21. "ring" widget (circular progress) for the buffering indicator -----------------------
+ring_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "glw", "glw_ring.c")
+ring_ok = False
+if os.path.exists(ring_path) and os.path.isdir(os.path.join(root, "src", "ui", "glw")):
+    mk = rd("Makefile")
+    if mk is not None:
+        if "glw_ring.c" in mk:
+            ring_ok = True
+        else:
+            m = re.search(r'^([^\n]*)src/ui/glw/glw_throbber\.c([^\n]*)$', mk, re.M)
+            if m:
+                line = m.group(0)
+                new_line = m.group(1) + "src/ui/glw/glw_ring.c" + m.group(2)
+                if "+=" in line or line.rstrip().endswith("\\"):
+                    mk = mk[:m.end()] + "\n" + new_line + mk[m.end():]
+                else:
+                    # last entry of a continued list: put ours before it, with a continuation
+                    mk = mk[:m.start()] + m.group(1) + "src/ui/glw/glw_ring.c \\\n" + mk[m.start():]
+                wr("Makefile", mk)
+                ring_ok = True
+            else:
+                warn("Makefile: glw_throbber.c entry not found (ring widget not built)")
+    if ring_ok:
+        import shutil
+        shutil.copy(ring_path, os.path.join(root, "src", "ui", "glw", "glw_ring.c"))
+        print("ok  glw_ring.c: circular progress widget added")
+else:
+    warn("glw_ring.c or src/ui/glw missing (no circular buffering indicator)")
+
+# without the widget class the skin must not use it: fall back to the plain spinner
+if not ring_ok:
+    bb = rd("glwskins/flat/bufferbox.view")
+    if bb is not None:
+        wr("glwskins/flat/bufferbox.view", re.sub(r'// M7RING-BEGIN.*?// M7RING-END', 'widget(throbber, {});', bb, flags=re.S))
+        warn("ring widget unavailable: the buffering box shows the plain spinner")
 
 print("done, %d warning(s)" % len(problems))
