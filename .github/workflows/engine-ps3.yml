@@ -106,8 +106,16 @@ jobs:
       - name: Collect
         run: |
           mkdir -p out
-          cp next/build/ps3mio.pkg next/build/ps3mio_geohot.pkg out/ || ls -R next/build | head -50
-          cp engine/dist/stremio.zip out/
+          # the build names the package with a time stamp (ps3mio-YYYYMMDD_HHMMSS.pkg)
+          for f in next/build/*.pkg; do
+            [ -f "$f" ] || continue
+            case "$f" in
+              *geohot*) cp "$f" out/ps3mio_geohot.pkg ;;
+              *) cp "$f" out/ps3mio.pkg ;;
+            esac
+          done
+          ls -la out
+          test -f out/ps3mio.pkg || ls -R next/build | head -50
 
       - uses: actions/upload-artifact@v4
         with:

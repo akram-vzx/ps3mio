@@ -455,10 +455,10 @@ if s is not None and "ps3mio_fd" not in s:
         s = s.replace("static int log_fd;", """static int log_fd;
 static int ps3mio_fd = -1;
 static int ps3mio_tried;
-static int m7io_log_checked;
 #if defined(__ANDROID__)
 int m7io_log_on = 1;   /* Android test build: the log is always on */
 #else
+static int m7io_log_checked;
 int m7io_log_on = 0;   /* PS3: on only for the session started after Settings > Enable log */
 #endif""", 1)
         wr("src/trace.c", s)
