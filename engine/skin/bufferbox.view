@@ -26,7 +26,7 @@
         height: 7em;
         // M7RING-BEGIN
         widget(ring, {
-          fill: PCT;
+          fill: iir(PCT, 24);
           color1: [0.48, 0.36, 0.96];
         });
         // M7RING-END
@@ -40,7 +40,8 @@
         align: center;
         size: 1.6em;
         shadow: true;
-        caption: "Buffering " + fmt("%d", PCT * 100) + "%";
+        // the number counts up smoothly: fast at first, slowing down (about 1 s for a 10 point gap, ~2 s for 100)
+        caption: "Buffering " + fmt("%d", iir(PCT, 24) * 100 + 0.5) + "%";
       });
 
       space(1);

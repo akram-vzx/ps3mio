@@ -389,7 +389,7 @@ if skin_dir:
         if v is not None and "splashTitle" not in v:
             old = "$self.model.loading = $self.media.loading;"
             if old in v:
-                v = v.replace(old, old + "\n$self.model.splashTitle = $self.media.metadata.title;\n$self.model.logo = $self.media.metadata.logo;\n$self.model.backdrop = $self.media.metadata.backdrop;\n$self.model.pct = clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1);", 1)
+                v = v.replace(old, old + "\n$self.model.splashTitle = $self.media.metadata.title;\n$self.model.logo = $self.media.metadata.logo;\n$self.model.backdrop = $self.media.metadata.backdrop;\n$self.model.pct = clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1);\n$self.model.pctLoad = clamp(select(clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1) > (select($self.model.io.peers > 0, 0.01, 0) + select($self.model.io.dlkb > 0, 0.24 * clamp($self.model.io.dlkb / 6000, 0, 1), 0)), clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1), (select($self.model.io.peers > 0, 0.01, 0) + select($self.model.io.dlkb > 0, 0.24 * clamp($self.model.io.dlkb / 6000, 0, 1), 0))), 0, 1);", 1)
                 wr("glwskins/flat/pages/video.view", v)
             else:
                 warn("video.view: loading assignment not found (no splash)")
@@ -398,7 +398,9 @@ if skin_dir:
             bg = bg.replace("pixmap:gradient:30,30,30:10,10,10", "pixmap:gradient:16,14,24:8,7,12")
             wr("glwskins/flat/background.view", bg)
 
-# ---- 8. mirror the log to a folder the user can reach (switch: Settings > Enable log) -------
+# ---- 8. mirror the log to a folder the user can reach ---------------------------------------
+# Android test build: always on. PS3: Settings > Advanced > Enable log writes a one-shot flag file
+# (log.on) and exits the app; the next start finds the flag, deletes it and logs for that session only.
 s = rd("src/trace.c")
 if s is not None and "ps3mio_fd" not in s:
     ok = True
@@ -407,20 +409,35 @@ if s is not None and "ps3mio_fd" not in s:
     m_write = re.search(r'write\(log_fd, "\\n", 1\) != 1\) \{\n\s*close\(log_fd\);\n\s*log_fd = -1;\n\s*\}\n', s)
     if ok and m_write:
         mirror = """#if defined(__ANDROID__) || defined(PS3)
-      /* ps3mio: the log file is created only when the log is switched on (and only then truncated) */
-      if(m7io_log_on && ps3mio_fd == -1 && !ps3mio_tried) {
+      {
+        /* ps3mio log file */
 #if defined(__ANDROID__)
         static const char *dirs[] = {"/storage/emulated/0/Download/ps3mio", "/sdcard/Download/ps3mio", NULL};
 #else
         static const char *dirs[] = {"/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
 #endif
         int di;
-        ps3mio_tried = 1;
-        for(di = 0; dirs[di] != NULL && ps3mio_fd == -1; di++) {
-          char lp[PATH_MAX];
-          mkdir(dirs[di], 0777);
-          snprintf(lp, sizeof(lp), "%s/log.txt", dirs[di]);
-          ps3mio_fd = open(lp, O_CREAT | O_TRUNC | O_WRONLY, 0644);
+#if !defined(__ANDROID__)
+        if(!m7io_log_checked) {
+          m7io_log_checked = 1;
+          for(di = 0; dirs[di] != NULL; di++) {
+            char fp[PATH_MAX];
+            snprintf(fp, sizeof(fp), "%s/log.on", dirs[di]);
+            if(access(fp, F_OK) == 0) {   /* one-shot: logging for this session only */
+              unlink(fp);
+              m7io_log_on = 1;
+            }
+          }
+        }
+#endif
+        if(m7io_log_on && ps3mio_fd == -1 && !ps3mio_tried) {
+          ps3mio_tried = 1;
+          for(di = 0; dirs[di] != NULL && ps3mio_fd == -1; di++) {
+            char lp[PATH_MAX];
+            mkdir(dirs[di], 0777);
+            snprintf(lp, sizeof(lp), "%s/log.txt", dirs[di]);
+            ps3mio_fd = open(lp, O_CREAT | O_TRUNC | O_WRONLY, 0644);
+          }
         }
       }
 #endif
@@ -435,9 +452,17 @@ if s is not None and "ps3mio_fd" not in s:
       }
 """
         s = s[:m_write.end()] + mirror + s[m_write.end():]
-        s = s.replace("static int log_fd;", "static int log_fd;\nstatic int ps3mio_fd = -1;\nstatic int ps3mio_tried;\nint m7io_log_on = 0;   /* Settings > Advanced > Enable log (global.ps3mio.log) */", 1)
+        s = s.replace("static int log_fd;", """static int log_fd;
+static int ps3mio_fd = -1;
+static int ps3mio_tried;
+static int m7io_log_checked;
+#if defined(__ANDROID__)
+int m7io_log_on = 1;   /* Android test build: the log is always on */
+#else
+int m7io_log_on = 0;   /* PS3: on only for the session started after Settings > Enable log */
+#endif""", 1)
         wr("src/trace.c", s)
-        print("ok  trace.c: log.txt written only while Enable log is on")
+        print("ok  trace.c: log.txt (Android always on, PS3 one-shot flag)")
     else:
         warn("trace.c: log markers not found (no log.txt mirror)")
 
@@ -1325,43 +1350,6 @@ if s is not None and "M7LEAD" not in s:
     else:
         warn("android_video_codec.c: schedule marker not found (x2 speed fix not applied)")
 
-# ---- 17. Settings switch "Enable log" (plugin writes global.ps3mio.log, plugins.c listens) --------
-s = rd("src/plugins.c")
-if s is not None and "m7io_log_watch" not in s:
-    old = "static void\nm7io_load_builtin(void)\n{\n  char errbuf[200];\n"
-    if old in s:
-        s = s.replace(old, """extern int m7io_log_on;
-
-static void
-m7io_log_cb(void *opaque, int v)
-{
-  m7io_log_on = v;
-}
-
-static void
-m7io_log_watch(void)
-{
-  static int done;
-  if(done)
-    return;
-  done = 1;
-  prop_subscribe(0,
-                 PROP_TAG_NAME("global", "ps3mio", "log"),
-                 PROP_TAG_CALLBACK_INT, m7io_log_cb, NULL,
-                 NULL);
-}
-
-static void
-m7io_load_builtin(void)
-{
-  char errbuf[200];
-  m7io_log_watch();
-""", 1)
-        wr("src/plugins.c", s)
-        print("ok  plugins.c: Enable log switch (global.ps3mio.log)")
-    else:
-        warn("plugins.c: m7io_load_builtin marker not found (Enable log switch inactive, log stays on)")
-
 # ---- 18. subtitle options inside the player: Offset, Size, Color (white / yellow), Outline, Shadow ----
 s = rd("src/media/media_settings.c")
 if s is not None and "m7io_sub_color" not in s:
@@ -1526,5 +1514,110 @@ if not ring_ok:
     if bb is not None:
         wr("glwskins/flat/bufferbox.view", re.sub(r'// M7RING-BEGIN.*?// M7RING-END', 'widget(throbber, {});', bb, flags=re.S))
         warn("ring widget unavailable: the buffering box shows the plain spinner")
+
+# ---- 22. torrent numbers for the buffering indicator: connected peers and kB downloaded ----------
+s = rd("src/backend/bittorrent/bittorrent.h")
+if s is not None and "tfh_dl_base" not in s:
+    old = "  char tfh_cancelled;\n\n} torrent_fh_t;"
+    if old in s:
+        wr("src/backend/bittorrent/bittorrent.h", s.replace(old, "  char tfh_cancelled;\n\n  uint64_t tfh_dl_base;      /* ps3mio: downloaded bytes when this file was opened */\n  int tfh_dl_base_set;\n\n} torrent_fh_t;", 1))
+        s2 = rd("src/backend/bittorrent/torrent.c")
+        old2 = '      prop_set(tfh->tfh_fa_stats, "bitrate", PROP_SET_INT, rate);\n'
+        if s2 is not None and old2 in s2:
+            wr("src/backend/bittorrent/torrent.c", s2.replace(old2, old2 + """      /* ps3mio: simple numbers for the buffering indicator (peers, kB downloaded since open) */
+      if(!tfh->tfh_dl_base_set) {
+        tfh->tfh_dl_base = to->to_downloaded_bytes;
+        tfh->tfh_dl_base_set = 1;
+      }
+      prop_set(tfh->tfh_fa_stats, "peers", PROP_SET_INT, to->to_active_peers);
+      prop_set(tfh->tfh_fa_stats, "dlkb", PROP_SET_INT,
+               (int)((to->to_downloaded_bytes - tfh->tfh_dl_base) / 1024));
+""", 1))
+            print("ok  torrent.c: peers / dlkb for the buffering indicator")
+        else:
+            warn("torrent.c: stats marker not found (buffering indicator uses only the player buffer)")
+    else:
+        warn("bittorrent.h: torrent_fh_t marker not found (buffering indicator uses only the player buffer)")
+
+# ---- 23. m7io:logon  (Settings > Enable log): write the one-shot flag and exit the app ------------
+s = rd("src/backend/bittorrent/bt_backend.c")
+mainh = rd("src/main.h") or ""
+if "app_shutdown" in mainh:
+    QUIT = "app_shutdown(0);"
+elif "showtime_shutdown" in mainh:
+    QUIT = "showtime_shutdown(0);"
+else:
+    QUIT = "exit(0);"
+if s is not None and "m7io_logon" not in s:
+    if "BE_REGISTER(bittorrent);" in s:
+        s = s.replace("#include <unistd.h>\n", "#include <unistd.h>\n#include <fcntl.h>\n#include <sys/stat.h>\n", 1)
+        s += r"""
+
+/**
+ * ps3mio: m7io:logon - used by Settings > Enable log (PS3). Writes log.on in the app data folder,
+ * lets the "Exiting app" message show for a moment and quits. The next start logs that session.
+ */
+#if !defined(__ANDROID__)
+static int
+m7io_logon(prop_t *page, const char *url, int sync)
+{
+  static const char *dirs[] = {"/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
+  int i, done = 0;
+
+  for(i = 0; dirs[i] != NULL && !done; i++) {
+    char fp[512];
+    int fd;
+    mkdir(dirs[i], 0777);
+    snprintf(fp, sizeof(fp), "%s/log.on", dirs[i]);
+    fd = open(fp, O_CREAT | O_WRONLY, 0644);
+    if(fd >= 0) {
+      close(fd);
+      done = 1;
+    }
+  }
+  usleep(2500000);
+  """ + QUIT + """
+  return 0;
+}
+#else
+static int
+m7io_logon(prop_t *page, const char *url, int sync)
+{
+  return 0;   /* the Android test build always logs */
+}
+#endif
+
+static int
+m7io_canhandle(const char *url)
+{
+  return mystrbegins(url, "m7io:") != NULL;
+}
+
+static backend_t be_m7io = {
+  .be_canhandle = m7io_canhandle,
+  .be_open      = m7io_logon,
+};
+
+BE_REGISTER(m7io);
+"""
+        wr("src/backend/bittorrent/bt_backend.c", s)
+        print("ok  bt_backend.c: m7io:logon (Enable log on PS3)")
+    else:
+        warn("bt_backend.c: BE_REGISTER marker not found (Enable log button cannot exit the app)")
+
+# ---- 24. tell the bundled plugin which platform it runs on (--platform android|ps3) ----------------
+platform = "ps3"
+if "--platform" in sys.argv:
+    platform = sys.argv[sys.argv.index("--platform") + 1]
+pj = os.path.join(root, "res", "stremio", "stremio.js")
+if os.path.exists(pj):
+    t = open(pj, encoding="utf-8").read()
+    if "var PLATFORM = 'ps3';" in t:
+        open(pj, "w", encoding="utf-8").write(t.replace("var PLATFORM = 'ps3';", "var PLATFORM = '%s';" % platform, 1))
+        print("ok  plugin: platform = %s" % platform)
+    else:
+        warn("plugin: PLATFORM marker not found")
+else:
+    warn("res/stremio/stremio.js not found (platform not set in the plugin)")
 
 print("done, %d warning(s)" % len(problems))

@@ -28,7 +28,7 @@ jobs:
 
       - name: Apply ps3mio patch + branding
         run: |
-          python3 engine/ps3mio_patch.py movian --plugin engine/plugin --skin engine/skin
+          python3 engine/ps3mio_patch.py movian --plugin engine/plugin --skin engine/skin --platform android
           cd movian
           sed -i 's/ANDROID_TARGET_SDK_VERSION=21/ANDROID_TARGET_SDK_VERSION=23/' configure.android
           sed -i 's/android:label="@@APPNAME@@"/android:label="ps3mio"/' android/AndroidManifest.xml.in

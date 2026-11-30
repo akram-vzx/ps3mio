@@ -2,7 +2,7 @@
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var code = fs.readFileSync(path.join(__dirname, '../plugin/stremio.js'), 'utf8');
 
-var routes = [], searchers = [], notes = [], fetched = [], logProp = {};
+var routes = [], searchers = [], notes = [], fetched = [];
 function deep() {
   var store = {};
   return new Proxy(store, {
@@ -108,7 +108,6 @@ var sandbox = {
       case 'movian/service': return { create: function () {} };
       case 'native/popup': return { notify: function (t) { notes.push(t); }, textDialog: function () { return { input: 'heat' }; } };
       case 'movian/videoscrobbler': return { VideoScrobbler: function () {} };
-      case 'movian/prop': return { global: { ps3mio: logProp } };
     }
     throw new Error('unexpected require ' + n);
   }
@@ -233,13 +232,18 @@ assert(set2.items.some(function (i) { return /Seek back step:\s+20 s/.test((i.md
 var c2 = open('stremio:cfg:relay');
 assert(c2.redirected === 'stremio:settings' && store.cfg_relay === 'heat', 'text setting via dialog');
 store.cfg_relay = '';
-assert(set2.items.some(function (i) { return /Enable log:\s+Off/.test((i.md || {}).title || ''); }) && logProp.log === 0, 'Enable log is Off by default, engine told "off" at start');
-assert(set2.items.some(function (i) { return /Preferred subtitles language:\s+English/.test((i.md || {}).title || ''); }) && set2.items.some(function (i) { return /Second preferred subtitles language:\s+None/.test((i.md || {}).title || ''); }) && set2.items.some(function (i) { return /Show only preferred languages on subtitles:\s+Off/.test((i.md || {}).title || ''); }), 'subtitle language settings shown');
-var c3 = open('stremio:cfg:log');
-assert(store.cfg_log === '1' && logProp.log === 1, 'Enable log switches the engine flag on');
+assert(set2.items.some(function (i) { return (i.md || {}).title === 'Enable log'; }), 'Enable log item at the bottom of the settings (PS3)');
+var lg = open('stremio:logon');
+assert(lg.redirected === 'm7io:logon' && store.logArmed === '1' && notes.some(function (n) { return /Exiting app/.test(n); }), 'Enable log arms the one-shot flag, shows "Exiting app" and hands over to the engine');
+store.logArmed = '0';
+var pk = open('stremio:pick:subLang');
+assert(pk.items.filter(function (i) { return i.url && /^stremio:pickset:subLang:/.test(i.url); }).length > 50, 'language picker lists the languages');
+var pk2 = open('stremio:pickset:subLang:ara');
+assert(pk2.redirected === 'stremio:settings' && store.cfg_subLang === 'ara', 'picking a language stores it and returns to the settings');
+store.cfg_subLang = 'eng';
+assert(set2.items.some(function (i) { return /Preferred subtitles language:/.test((i.md || {}).title || '') && /pick:subLang/.test(i.url || ''); }), 'language settings open a list');
 var vers = open('stremio:settings');
-assert(vers.items.some(function (i) { return /ps3mio v0\.9\.1/.test((i.md || {}).title || ''); }), 'version shown in settings');
-store.cfg_log = '0';
+assert(vers.items.some(function (i) { return /ps3mio v0\.9\.2/.test((i.md || {}).title || ''); }), 'version shown in settings');
 var rf = open('stremio:refresh');
 assert(rf.redirected === 'stremio:start', 'refresh returns to board');
 var lo = open('stremio:logout');

@@ -20,7 +20,7 @@ widget(container_z, {
   widget(container_y, {
     hidden: isVoid($nav.currentpage.model.splashTitle);
     space(1);
-    BUFFER_BOX(select(isVoid($nav.currentpage.model.pct), 0, $nav.currentpage.model.pct));
+    BUFFER_BOX(select(isVoid($nav.currentpage.model.pctLoad), 0, $nav.currentpage.model.pctLoad));
     space(1);
   });
 

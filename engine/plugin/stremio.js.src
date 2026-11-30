@@ -14,7 +14,8 @@
 
   var PFX = 'stremio:';
   var UA = 'ps3mio/0.3 (Stremio client)';
-  var VERSION = 'v0.9.1';
+  var VERSION = 'v0.9.2';
+  var PLATFORM = 'ps3';   // the build patch sets 'android' for the Android test build
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
   var DEFAULT_TRACKERS = [
@@ -78,8 +79,7 @@
     { section: 'Subtitles', key: 'subOnly', title: 'Show only preferred languages on subtitles', def: '0', opts: [['0', 'Off'], ['1', 'On']] },
     { section: 'Streaming', key: 'maxStreams', title: 'Streams shown per addon', def: '60', opts: [['20', '20'], ['40', '40'], ['60', '60'], ['100', '100']] },
     { section: 'Advanced', key: 'relay', title: 'HTTP relay prefix (only if HTTPS fails)', def: '', text: true },
-    { section: 'Advanced', key: 'manual', title: 'Extra addon manifest URLs', def: '', text: true },
-    { section: 'Advanced', key: 'log', title: 'Enable log', def: '0', opts: [['0', 'Off'], ['1', 'On']] }
+    { section: 'Advanced', key: 'manual', title: 'Extra addon manifest URLs', def: '', text: true }
   ];
 
   // Settings > Buttons info (PS3 pad; on the phone test build the same actions use touch / the on-screen text)
@@ -102,18 +102,14 @@
     var v = st['cfg_' + key];
     return (v === undefined || v === null || v === '') ? (s ? s.def : '') : String(v);
   }
+  // Settings > Enable log (PS3): arms a one-shot flag and exits the app. The next start logs that
+  // session only; the log is off again after the following exit.
+  var LOG_THIS_SESSION = (st.logArmed === '1');
+  st.logArmed = '0';
+
   function cfgSet(key, v) {
     st['cfg_' + key] = String(v);
     if (key === 'manual') _addons = null;
-    if (key === 'log') applyLog();
-  }
-  // Settings > Enable log: tells the engine (global.ps3mio.log) whether to write log.txt
-  function applyLog() {
-    try {
-      require('movian/prop').global.ps3mio.log = (cfgGet('log') === '1') ? 1 : 0;
-    } catch (e) {
-      console.log('ps3mio: cannot set the log switch: ' + e);
-    }
   }
   var cfg = { api: 'https://api.strem.io', link: 'https://link.stremio.com' };
   ['relay', 'manual'].forEach(function (k) {
@@ -924,8 +920,16 @@
         sec = s.section;
         pg.appendPassiveItem('separator', '', { title: T(sec) });
       }
-      pg.appendItem(PFX + 'cfg:' + s.key, 'directory', { title: T(s.title) + ':   ' + valueLabel(s) });
+      var longList = !s.text && s.opts && s.opts.length > 6;
+      pg.appendItem(PFX + (longList ? 'pick:' : 'cfg:') + s.key, 'directory', { title: T(s.title) + ':   ' + valueLabel(s) });
     });
+    if (PLATFORM === 'android') {
+      pg.appendItem(PFX + 'settings', 'directory', { title: 'Log:   always on in this test build', description: 'The log is saved in Download/ps3mio/log.txt' });
+    } else if (LOG_THIS_SESSION) {
+      pg.appendItem(PFX + 'settings', 'directory', { title: 'Log:   ON for this session', description: 'The log will be disabled after you exit the app again.' });
+    } else {
+      pg.appendItem(PFX + 'logon', 'directory', { title: 'Enable log', description: 'Pressing Enable log exits the app. When you open it again the log is enabled.' });
+    }
     pg.appendPassiveItem('separator', '', { title: T('Buttons info') });
     BUTTONS.forEach(function (b) {
       pg.appendItem(PFX + 'settings', 'directory', { title: b[0], description: b[1] });
@@ -947,6 +951,37 @@
         cfgSet(key, s.opts[(idx + 1) % s.opts.length][0]);
       }
     }
+    pg.redirect(PFX + 'settings');
+  });
+
+  // Enable log: arm the one-shot flag, show "Exiting app" and let the engine (m7io:logon) quit
+  new page.Route('^stremio:logon$', function (pg) {
+    setNav(pg, 'slist', 'settings', T('settings'));
+    if (PLATFORM === 'android' || LOG_THIS_SESSION) {
+      pg.redirect(PFX + 'settings');
+      return;
+    }
+    st.logArmed = '1';
+    popup.notify('Exiting app... The log will be enabled when you open the app again.', 4);
+    pg.redirect('m7io:logon');
+  });
+
+  // Long option lists (languages): pick from a list instead of pressing again and again
+  new page.Route('^stremio:pick:(.+)$', function (pg, key) {
+    setNav(pg, 'slist', 'settings', T('settings'));
+    var s = settingOf(key);
+    if (!s || !s.opts) { pg.redirect(PFX + 'settings'); return; }
+    var cur = cfgGet(key);
+    pg.metadata.title = T(s.title);
+    pg.appendPassiveItem('separator', '', { title: T(s.title) });
+    s.opts.forEach(function (o) {
+      pg.appendItem(PFX + 'pickset:' + key + ':' + o[0], 'directory', { title: (o[0] === cur ? '>  ' : '') + o[1], description: o[0] === cur ? 'current' : '' });
+    });
+  });
+
+  new page.Route('^stremio:pickset:([^:]+):(.+)$', function (pg, key, val) {
+    setNav(pg, 'slist', 'settings', T('settings'));
+    if (settingOf(key)) cfgSet(key, val);
     pg.redirect(PFX + 'settings');
   });
 
@@ -1014,6 +1049,5 @@
     pg.redirect(PFX + 'settings');
   });
 
-  applyLog();
   service.create('Stremio', PFX + 'start', 'video', true, LOGO);
 })();
