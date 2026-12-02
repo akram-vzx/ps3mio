@@ -14,11 +14,33 @@ widget(container_z, {
   widget(container_y, {
     padding: [0.25em, 0.25em, 0.25em, 0.25em];
 
-    widget(image, {
-      source: $self.metadata.icon;
+    widget(container_z, {
       width: 9em;
       height: 13.5em;
-      cornerRadius: 14;
+
+      widget(image, {
+        source: $self.metadata.icon;
+        cornerRadius: 14;
+      });
+
+      // watch progress (Continue Watching): thin purple bar along the bottom of the poster
+      widget(container_y, {
+        hidden: isVoid($self.metadata.progress);
+        padding: [0.7em, 0, 0.7em, 0.6em];
+        space(1);
+        widget(container_z, {
+          height: 0.4em;
+          widget(quad, {
+            color: 0;
+            alpha: 0.65;
+          });
+          widget(bar, {
+            fill: select(isVoid($self.metadata.progress), 0, $self.metadata.progress);
+            color1: [0.48, 0.36, 0.96];
+            color2: [0.62, 0.52, 1.0];
+          });
+        });
+      });
     });
 
     widget(dummy, {

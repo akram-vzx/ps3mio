@@ -118,6 +118,7 @@ The Android build is the same engine, player and interface as the PS3 build, so 
 - [x] Enable log switch in Settings
 - [x] Preferred subtitle languages (set in the app settings)
 - [x] Circular buffering indicator
+- [x] Continue Watching with progress bars, watched check on episodes
 - [x] Rounded posters and highlights
 - [ ] Testing on a real PS3
 

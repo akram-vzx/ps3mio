@@ -412,9 +412,9 @@
 
   function mapEmoji(t) {
     return String(t === undefined || t === null ? '' : t)
-      .replace(/\uD83D\uDC64/g, 'Seeds ')
+      .replace(/\uD83D\uDC64|\uD83C\uDF31|\u2B06\uFE0F?|\uD83D\uDD3C/g, 'Seeds ')
       .replace(/\uD83D\uDC65/g, 'Peers ')
-      .replace(/\uD83D\uDCBE/g, 'Size ')
+      .replace(/\uD83D\uDCBE|\uD83D\uDCE6|\uD83D\uDDC4\uFE0F?/g, 'Size ')
       .replace(/\u2699\uFE0F?/g, 'Src ');
   }
 
@@ -434,24 +434,28 @@
     return '';
   }
 
-  // Row layout: title = release / file name, line under it = Seeds | Size | codec
+  // Row layout: title = release / file name, line under it = codec | Seeds | Size
   function streamRow(a, s) {
     var nameLines = clean(mapEmoji(s.name || a.m.name)).split(/[\r\n]+/);
     var qual = nameLines.slice(1).join(' ');
     var text = clean(mapEmoji(s.title || s.description || ''));
+    var blob = clean(mapEmoji([s.name || '', s.title || '', s.description || ''].join('\n')));
     var bh = s.behaviorHints || {};
-    var seedM = /Seeds\s*(\d+)/i.exec(text);
-    var sizeM = /Size\s*([\d.,]+\s*[KMGT]i?B)/i.exec(text);
-    var seeders = seedM ? parseInt(seedM[1], 10) : ((s.seeders !== undefined && s.seeders !== null) ? parseInt(s.seeders, 10) : null);
-    var size = sizeM ? sizeM[1] : fmtSize(bh.videoSize);
+    var seedM = /Seeds\s*:?\s*(\d+)/i.exec(blob) || /\bseed(?:er)?s?\s*[:=]\s*(\d+)/i.exec(blob) || /\bS:\s*(\d+)/.exec(blob);
+    var sizeM = /Size\s*:?\s*([\d.,]+\s*[KMGT]i?B)/i.exec(blob) || /(\d+(?:[.,]\d+)?\s*(?:TiB|GiB|MiB|TB|GB|MB))\b/i.exec(blob);
+    var seeders = seedM ? parseInt(seedM[1], 10) : null;
+    [s.seeders, s.seeds, bh.seeders].forEach(function (x) {
+      if (seeders === null && x !== undefined && x !== null && !isNaN(parseInt(x, 10))) seeders = parseInt(x, 10);
+    });
+    var size = sizeM ? sizeM[1].replace(/\s+/g, ' ').replace(',', '.') : (fmtSize(bh.videoSize) || fmtSize(s.videoSize) || fmtSize(s.size));
     var fname = clean(bh.filename || text.split(/[\r\n]+/)[0] || '');
     if (/^(Seeds|Peers|Size|Src)\b/i.test(fname)) fname = '';
     if (fname.length > 110) fname = fname.substr(0, 107) + '...';
-    var codec = codecOf(fname + ' ' + text + ' ' + nameLines.join(' '));
+    var codec = codecOf(fname + ' ' + blob);
     var info = [];
+    if (codec) info.push(codec);
     if (seeders !== null && !isNaN(seeders)) info.push('Seeds ' + seeders);
     if (size) info.push(size);
-    if (codec) info.push(codec);
     var title = (qual ? '[' + qual + '] ' : '') + (fname || oneLine(nameLines[0] || a.m.name));
     return { title: title, description: info.join('   |   '), seeders: seeders, size: size, codec: codec };
   }
@@ -515,12 +519,163 @@
     return null;
   }
 
-  function loadLibrary() {
+  // ---- Stremio "watched" field of a library item --------------------------------------------
+  // state.watched = "<anchorVideoId>:<anchorLength>:<base64 of a zlib compressed bit field>".
+  // Bit i says whether video i of the series was watched. The bit field was stored for the video
+  // list as it was then, so it is re-aligned to the current list with the anchor video.
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+  function b64decode(str) {
+    var out = [], buf = 0, bits = 0, i, c;
+    str = String(str || '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+    for (i = 0; i < str.length; i++) {
+      c = B64.indexOf(str.charAt(i));
+      if (c < 0) continue;
+      buf = (buf << 6) | c;
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        out.push((buf >> bits) & 255);
+        buf &= (1 << bits) - 1;
+      }
+    }
+    return out;
+  }
+
+  // small zlib inflate (RFC 1950 / 1951): returns an array of bytes, or null on bad data
+  function inflate(src) {
+    var pos = 2, bitBuf = 0, bitCnt = 0, out = [];
+    var LBASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+    var LEXT = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+    var DBASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+    var DEXT = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+    var ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+
+    function bit(n) {
+      var v;
+      while (bitCnt < n) {
+        if (pos >= src.length) throw new Error('eof');
+        bitBuf |= src[pos++] << bitCnt;
+        bitCnt += 8;
+      }
+      v = bitBuf & ((1 << n) - 1);
+      bitBuf >>>= n;
+      bitCnt -= n;
+      return v;
+    }
+
+    function build(lengths, n) {
+      var count = [], offs = [], symbols = [], i, len;
+      for (i = 0; i < 16; i++) count[i] = 0;
+      for (i = 0; i < n; i++) count[lengths[i]]++;
+      count[0] = 0;
+      offs[1] = 0;
+      for (i = 1; i < 15; i++) offs[i + 1] = offs[i] + count[i];
+      for (i = 0; i < n; i++) if (lengths[i]) symbols[offs[lengths[i]]++] = i;
+      return { count: count, symbols: symbols };
+    }
+
+    function decode(h) {
+      var code = 0, first = 0, index = 0, len, cnt;
+      for (len = 1; len < 16; len++) {
+        code |= bit(1);
+        cnt = h.count[len];
+        if (code - cnt < first) return h.symbols[index + (code - first)];
+        index += cnt;
+        first += cnt;
+        first <<= 1;
+        code <<= 1;
+      }
+      throw new Error('bad code');
+    }
+
+    function codes(lt, dt) {
+      for (;;) {
+        var sym = decode(lt), len, dist, k;
+        if (sym < 256) { out.push(sym); continue; }
+        if (sym === 256) return;
+        sym -= 257;
+        if (sym >= 29) throw new Error('bad symbol');
+        len = LBASE[sym] + bit(LEXT[sym]);
+        sym = decode(dt);
+        dist = DBASE[sym] + bit(DEXT[sym]);
+        if (dist > out.length) throw new Error('bad distance');
+        for (k = 0; k < len; k++) out.push(out[out.length - dist]);
+      }
+    }
+
+    try {
+      var last, type, i, l, n;
+      do {
+        last = bit(1);
+        type = bit(2);
+        if (type === 0) {
+          bitBuf = 0; bitCnt = 0;
+          l = src[pos] | (src[pos + 1] << 8);
+          pos += 4;
+          for (i = 0; i < l; i++) out.push(src[pos++]);
+        } else if (type === 1) {
+          var fl = [], fd = [];
+          for (i = 0; i < 144; i++) fl[i] = 8;
+          for (; i < 256; i++) fl[i] = 9;
+          for (; i < 280; i++) fl[i] = 7;
+          for (; i < 288; i++) fl[i] = 8;
+          for (i = 0; i < 30; i++) fd[i] = 5;
+          codes(build(fl, 288), build(fd, 30));
+        } else if (type === 2) {
+          var nlen = bit(5) + 257, ndist = bit(5) + 1, ncode = bit(4) + 4, lengths = [], idx = 0, sym, rep, prev;
+          for (i = 0; i < 19; i++) lengths[i] = 0;
+          for (i = 0; i < ncode; i++) lengths[ORDER[i]] = bit(3);
+          var lh = build(lengths, 19);
+          lengths = [];
+          while (idx < nlen + ndist) {
+            sym = decode(lh);
+            if (sym < 16) { lengths[idx++] = sym; continue; }
+            prev = 0;
+            if (sym === 16) { if (!idx) throw new Error('bad repeat'); prev = lengths[idx - 1]; rep = 3 + bit(2); }
+            else if (sym === 17) rep = 3 + bit(3);
+            else rep = 11 + bit(7);
+            while (rep--) lengths[idx++] = prev;
+          }
+          codes(build(lengths.slice(0, nlen), nlen), build(lengths.slice(nlen), ndist));
+        } else {
+          throw new Error('bad block');
+        }
+      } while (!last);
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // returns f(videoIndex) -> true when that video of `videos` (meta.videos order) was watched
+  function watchedFinder(watched, videos) {
+    if (!watched || !videos || !videos.length) return null;
+    var comp = String(watched).split(':');
+    var data = comp.pop();
+    var anchorLen = parseInt(comp.pop(), 10);
+    var anchorId = comp.join(':');
+    var bytes = inflate(b64decode(data));
+    var anchorIdx = -1, i;
+    if (!bytes || isNaN(anchorLen)) return null;
+    for (i = 0; i < videos.length; i++) if (videos[i].id === anchorId) { anchorIdx = i; break; }
+    if (anchorIdx < 0) return null;
+    var offset = anchorLen - anchorIdx - 1;
+    return function (idx) {
+      var b = idx + offset;
+      if (b < 0 || b >= bytes.length * 8) return false;
+      return (bytes[b >> 3] & (1 << (b % 8))) !== 0;
+    };
+  }
+
+  // withTemp: also the items that were played without being added to the library (Stremio keeps them
+  // for Continue Watching only)
+  function loadLibrary(withTemp) {
     if (!st.authKey) return null;
     var r = api('datastoreGet', { authKey: st.authKey, collection: 'libraryItem', ids: [], all: true });
     if (!r || !r.result) return null;
     var out = [];
-    r.result.forEach(function (it) { if (it && !it.removed) out.push(it); });
+    r.result.forEach(function (it) { if (it && (!it.removed || (withTemp && it.temp))) out.push(it); });
     out.sort(function (x, y) { return String(y._mtime || '').localeCompare(String(x._mtime || '')); });
     return out;
   }
@@ -542,6 +697,7 @@
       var m = metas[k];
       nodeItem(r.items['i' + k], PFX + 'meta:' + (m.type || fallbackType) + ':' + enc(m.id),
         metaTitle(m), img(m.poster || m.logo));
+      if (m.progress > 0) r.items['i' + k].metadata.progress = m.progress;
     }
   }
 
@@ -582,13 +738,17 @@
     var addons = getAddons();
     var n = 0;
     if (st.authKey) {
-      var lib = loadLibrary() || [];
+      var lib = loadLibrary(true) || [];
       var cont = [];
       lib.forEach(function (it) {
         var s = it.state || {};
-        if (s.timeOffset > 0) cont.push({ id: it._id, type: it.type, name: it.name, poster: it.poster });
+        if (it.type === 'other' || !(s.timeOffset > 0)) return;
+        var prog = (s.duration > 0) ? Math.max(0.02, Math.min(1, s.timeOffset / s.duration)) : 0;
+        cont.push({ id: it._id, type: it.type, name: it.name, poster: it.poster, progress: prog,
+                    seen: String(s.lastWatched || it._mtime || '') });
       });
-      if (cont.length) writeRow(pg, n++, T('cw'), cont.slice(0, 20), 'movie');
+      cont.sort(function (a, b) { return b.seen.localeCompare(a.seen); });
+      if (cont.length) writeRow(pg, n++, T('cw'), cont.slice(0, 60), 'movie');
     }
     var rows = 0;
     addons.forEach(function (a) {
@@ -797,6 +957,12 @@
     setNav(pg, 'slist', 'board', clean(meta ? meta.name : id) + ' - ' + (sn === 0 ? T('special') : T('season') + ' ' + s));
     if (!meta) return;
     var seasons = seasonsOf(meta);
+    var isWatched = null;
+    if (st.authKey) {
+      var lr = api('datastoreGet', { authKey: st.authKey, collection: 'libraryItem', ids: [id], all: false });
+      var li = lr && lr.result && lr.result[0];
+      if (li && li.state && li.state.watched) isWatched = watchedFinder(li.state.watched, meta.videos || []);
+    }
     (seasons.map[sn] || []).forEach(function (v) {
       var ep = v.episode || v.number;
       var title = (ep ? ep + '. ' : '') + clean(v.title || v.name || T('episode'));
@@ -805,6 +971,10 @@
       if (v.overview || v.description) d.push(clean(v.overview || v.description));
       var md = { title: title, description: d.join('  -  ') };
       if (v.thumbnail) md.icon = img(v.thumbnail);
+      if (isWatched) {
+        var vi = (meta.videos || []).indexOf(v);
+        if (vi >= 0 && isWatched(vi)) md.watched = 1;
+      }
       pg.appendItem(PFX + 'streams:' + type + ':' + enc(v.id) + ':' +
         enc(clean(meta.name) + ' S' + sn + 'E' + (ep || '?')), 'directory', md);
     });

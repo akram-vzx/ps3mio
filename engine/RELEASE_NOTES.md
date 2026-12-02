@@ -23,6 +23,9 @@
 - Torrent streaming with a 10 second buffer before playback starts and after every stall.
 - Arabic and English text with joined Arabic letters and right-to-left order, in the interface and in subtitles.
 - Stremio-style player: layout, icons and clock.
+- Continue Watching like Stremio (also items played without being added to the library, newest first) with a progress bar on each poster.
+- Yellow check on watched episodes of a series.
+- Stream rows show codec, seeders and file size.
 - Subtitle language settings in the app settings: preferred language, second preferred language, and an option to show only the preferred languages.
 - A circular buffering indicator: the percentage counts up smoothly and moves as soon as peers connect and data arrives.
 - Subtitle options inside the player: offset (100 ms steps), size, white or yellow, outline and shadow.

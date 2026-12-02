@@ -18,12 +18,49 @@ widget(container_z, {
   widget(container_x, {
     padding: [1em, 0.4em, 1em, 0.4em];
 
-    widget(image, {
-      autohide: true;
-      source: $self.metadata.icon;
+    widget(container_z, {
+      hidden: isVoid($self.metadata.icon);
       width: 6em;
       height: 3.4em;
       margin: [0, 0, 1em, 0];
+
+      widget(image, {
+        source: $self.metadata.icon;
+      });
+
+      // watched episode: yellow check in the top right corner of the thumbnail
+      widget(container_y, {
+        hidden: isVoid($self.metadata.watched);
+        padding: 0.2em;
+        widget(container_x, {
+          space(1);
+          widget(container_z, {
+            width: 1.7em;
+            height: 1.7em;
+            widget(quad, {
+              color: 0;
+              alpha: 0.55;
+            });
+            widget(icon, {
+              source: "skin://icons/ic_check_48px.svg";
+              color: [1.0, 0.82, 0.1];
+            });
+          });
+        });
+        space(1);
+      });
+    });
+
+    // no thumbnail: the check goes in front of the title
+    widget(container_z, {
+      hidden: !(isVoid($self.metadata.icon) && !isVoid($self.metadata.watched));
+      width: 2em;
+      height: 2em;
+      margin: [0, 0, 0.6em, 0];
+      widget(icon, {
+        source: "skin://icons/ic_check_48px.svg";
+        color: [1.0, 0.82, 0.1];
+      });
     });
 
     widget(container_y, {

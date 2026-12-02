@@ -2,6 +2,8 @@
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var code = fs.readFileSync(path.join(__dirname, '../plugin/stremio.js'), 'utf8');
 
+var zlib = require('zlib');
+var WATCHED = 'tt2:0:1:3:' + zlib.deflateSync(Buffer.from([5])).toString('base64');   // bits 0 and 2 of 3 videos
 var routes = [], searchers = [], notes = [], fetched = [];
 function deep() {
   var store = {};
@@ -30,7 +32,7 @@ function rowsOf(pg) {
   var r = raw(pg.model.rows), out = [];
   Object.keys(r).forEach(function (k) {
     var row = raw(r[k]); var items = raw(row.items); var list = [];
-    Object.keys(items).forEach(function (i) { var it = raw(items[i]); list.push({ url: it.url, title: raw(it.metadata).title, icon: raw(it.metadata).icon }); });
+    Object.keys(items).forEach(function (i) { var it = raw(items[i]); list.push({ url: it.url, title: raw(it.metadata).title, icon: raw(it.metadata).icon, progress: raw(it.metadata).progress }); });
     out.push({ title: row.title, items: list });
   });
   return out;
@@ -60,10 +62,16 @@ var ADDONS = [
 var db = {
   'https://v3-cinemeta.strem.io/manifest.json': CINE,
   'https://api.strem.io/api/addonCollectionGet': { result: { addons: ADDONS } },
-  'https://api.strem.io/api/datastoreGet': { result: [
-    { _id: 'tt1', type: 'movie', name: 'Heat 📀', poster: 'https://p/1.jpg', removed: false, _mtime: '2026-01-02', state: { timeOffset: 600, duration: 6000 } },
-    { _id: 'tt2', type: 'series', name: 'Show', removed: false, _mtime: '2026-01-01', state: { timeOffset: 0 } },
-    { _id: 'tt3', type: 'movie', name: 'Gone', removed: true, _mtime: '2026-01-03', state: {} } ] },
+  'https://api.strem.io/api/datastoreGet': function (body) {
+    var all = [
+      { _id: 'tt1', type: 'movie', name: 'Heat 📀', poster: 'https://p/1.jpg', removed: false, _mtime: '2026-01-02', state: { timeOffset: 600, duration: 6000, lastWatched: '2026-01-02T10:00:00Z' } },
+      { _id: 'tt2', type: 'series', name: 'Show', removed: false, _mtime: '2026-01-01', state: { timeOffset: 0, watched: WATCHED } },
+      { _id: 'tt3', type: 'movie', name: 'Gone', removed: true, _mtime: '2026-01-03', state: {} },
+      { _id: 'tt4', type: 'movie', name: 'Temp', poster: 'https://p/4.jpg', removed: true, temp: true, _mtime: '2026-01-04', state: { timeOffset: 3000, duration: 6000, lastWatched: '2026-01-04T10:00:00Z' } },
+      { _id: 'tt5', type: 'other', name: 'Other', removed: false, _mtime: '2026-01-05', state: { timeOffset: 10, duration: 100 } } ];
+    var r = (body.ids && body.ids.length) ? all.filter(function (i) { return body.ids.indexOf(i._id) >= 0; }) : all;
+    return { result: r };
+  },
   'https://link.stremio.com/api/v2/create?type=Create': { result: { code: 'ABCD', link: 'https://link.stremio.com', qrcode: 'x' } },
   'https://link.stremio.com/api/v2/read?type=Read&code=ABCD': { result: { authKey: 'KEY123' } },
   'https://v3-cinemeta.strem.io/catalog/movie/top.json': { metas: [{ id: 'tt1', type: 'movie', name: 'Heat', releaseInfo: '1995', poster: 'https://p/1.jpg', imdbRating: '8.3', genres: ['Crime'] }] },
@@ -76,7 +84,9 @@ var db = {
   'https://torrentio.example/cfg/stream/movie/tt1.json': { streams: [
     { name: 'Torrentio\n4k', title: 'Heat.2160p.mkv\n\uD83D\uDC64 55 \uD83D\uDCBE 12 GB \u2699\uFE0F ThePirateBay', infoHash: 'abcdef0123456789abcdef0123456789abcdef01', fileIdx: 2, sources: ['tracker:udp://t1:80', 'dht:abc'] },
     { name: 'DirectHTTP', title: 'file', url: 'https://cdn.example/heat.mp4', subtitles: [{ lang: 'eng', url: 'https://s/x.srt' }, { lang: 'ara', url: 'https://s/a.srt' }] },
-    { name: 'YT', ytId: 'abc' } ] },
+    { name: 'YT', ytId: 'abc' },
+    { name: 'MediaFusion\n1080p', title: '\uD83D\uDCC2 Movie.2020.1080p.BluRay.x265-GRP\n\uD83D\uDCBF BluRay | \uD83C\uDF9E HEVC\n\uD83D\uDCBE 2.4 GB | \uD83D\uDC64 87', infoHash: 'fedcba9876543210fedcba9876543210fedcba98' },
+    { name: 'Other', title: 'Plain.Name.720p.x264.mkv', seeders: 12, behaviorHints: { videoSize: 1500000000, filename: 'Plain.Name.720p.x264.mkv' }, infoHash: '0123456789abcdef0123456789abcdef01234567' } ] },
   'https://torrentio.example/cfg/stream/series/tt2:1:1.json': { streams: [{ name: 'T', url: 'https://cdn/e1.mkv' }, { name: 'Pack\n1080p', title: 'Show.Season.1.Pack\n\uD83D\uDC64 9 \uD83D\uDCBE 30 GB', infoHash: '1111111111111111111111111111111111111111' }] },
   'https://subs.example/subtitles/movie/tt1.json': { subtitles: [{ id: 1, lang: 'ara', url: 'https://s/a.srt' }, { id: 2, lang: 'eng', url: 'https://s/e.srt' }] },
   'https://subs.example/subtitles/series/tt2:1:1.json': { subtitles: [] }
@@ -92,10 +102,12 @@ var sandbox = {
     switch (n) {
       case 'movian/page': return { Route: function (re, cb) { routes.push({ re: new RegExp(re), cb: cb }); },
         Searcher: function (t, i, cb) { searchers.push(cb); } };
-      case 'movian/http': return { request: function (url) {
+      case 'movian/http': return { request: function (url, ctrl) {
         fetched.push(url);
         if (!(url in db)) return { toString: function () { return ''; }, statuscode: 404 };
-        return { toString: function () { return JSON.stringify(db[url]); }, statuscode: 200 };
+        var v = db[url];
+        if (typeof v === 'function') v = v(JSON.parse((ctrl && ctrl.postdata) || '{}'));
+        return { toString: function () { return JSON.stringify(v); }, statuscode: 200 };
       } };
       case 'movian/settings': return { globalSettings: function () {
         var self = this;
@@ -144,7 +156,9 @@ assert(JSON.parse(store.addons).length === 3, 'addons synced (3)');
 // --- board when logged in: continue watching row first
 var home2 = open('stremio:start');
 var rows2 = rowsOf(home2);
-assert(/Continue Watching/.test(rows2[0].title) && rows2[0].items.length === 1, 'continue watching row');
+assert(/Continue Watching/.test(rows2[0].title) && rows2[0].items.length === 2, 'continue watching row: library item + "temp" item, no removed / other items');
+assert(/Temp/.test(rows2[0].items[0].title) && /Heat/.test(rows2[0].items[1].title), 'continue watching: most recently watched first');
+assert(Math.abs(rows2[0].items[0].progress - 0.5) < 0.001 && Math.abs(rows2[0].items[1].progress - 0.1) < 0.001, 'continue watching: progress = time offset / duration');
 assert(filtersOf(home2).length === 0, 'no login button when logged in');
 
 // --- discover: filters cycle, grid items, paging
@@ -177,6 +191,7 @@ var se = open('stremio:meta:series:tt2');
 var seasonItems = se.items.filter(function (i) { return /stremio:season/.test(i.url || ''); });
 assert(seasonItems.length === 2 && /Special/.test(seasonItems[0].md.title), 'seasons (special first)');
 var ep = open('stremio:season:series:tt2:1');
+assert(ep.items.filter(function (i) { return i.md && i.md.watched === 1; }).length === 1 && /^1\. Pilot/.test(ep.items.filter(function (i) { return i.md && i.md.watched === 1; })[0].md.title), 'episode watched mark (yellow check) on the watched episode only');
 assert(ep.items.filter(function (i) { return /stremio:streams:series:tt2%3A1%3A1:/.test(i.url || ''); }).length === 1, 'episode entries use video id');
 
 // --- streams (direct-to-player + logo/backdrop/settings for the player)
@@ -187,13 +202,17 @@ function codecCheck(str) {
 }
 var st1 = open('stremio:streams:movie:tt1:Heat');
 var vids = st1.items.filter(function (i) { return /^videoparams:/.test(i.url || ''); });
-assert(vids.length === 2 && vids[0].type === 'video', 'torrent + direct streams are video items');
+assert(vids.length === 4 && vids[0].type === 'video', 'torrent + direct streams are video items (YouTube-only stream hidden)');
 var vpT = JSON.parse(vids[0].url.substr(12));
 assert(/^torrent:video:magnet:\?xt=urn:btih:abcdef/.test(vpT.sources[0].url) && /m7idx=2/.test(vpT.sources[0].url), 'torrent source with fileIdx');
 assert(vids[0].md.title === '[4k] Heat.2160p.mkv', 'row title is quality + file name only');
 assert(vids[0].md.description === 'Seeds 55   |   12 GB', 'line under the title: seeders | size (no codec in this name)');
 assert(codecCheck('Movie.2020.1080p.BluRay.x265-GRP.mkv') === 'x265' && codecCheck('Movie.H.264.mp4') === 'x264' && codecCheck('Movie.HEVC.mkv') === 'x265' && codecCheck('plain.mkv') === '', 'codec detection');
 assert(vids[0].md.title.indexOf('Seeds') < 0, 'title no longer repeats the seeders line');
+var descOf = function (re) { var m = vids.filter(function (v) { return re.test((v.md || {}).title || ''); })[0]; return m && m.md.description; };
+assert(descOf(/Heat\.2160p/) === 'Seeds 55   |   12 GB', 'stream line: seeds | size (no codec in the name)');
+assert(descOf(/Movie\.2020/) === 'x265   |   Seeds 87   |   2.4 GB', 'stream line: codec | seeds | size (MediaFusion style text)');
+assert(descOf(/Plain\.Name/) === 'x264   |   Seeds 12   |   1.40 GB', 'stream line from addon fields (seeders, videoSize)');
 var subUrls = JSON.parse(vids[1].url.substr(12)).subtitles.map(function (x) { return x.url; });
 assert(subUrls.indexOf('https://s/a.srt') >= 0 && subUrls.length === subUrls.filter(function (u, i) { return subUrls.indexOf(u) === i; }).length, 'subtitle URLs are unique');
 var vpp = JSON.parse(vids[1].url.substr(12));
@@ -220,7 +239,7 @@ assert(/m7se=1:1/.test(JSON.parse(vv[1].url.substr(12)).sources[0].url), 'pack w
 
 // --- library / addons / settings
 var lib = open('stremio:library');
-assert(lib.type === 'sgrid' && lib.items.length === 2, 'library grid hides removed items');
+assert(lib.type === 'sgrid' && lib.items.length === 3 && !lib.items.some(function (i) { return /Gone|Temp/.test((i.md || {}).title || ''); }), 'library grid hides removed and temp items');
 var ad = open('stremio:addons');
 assert(ad.metadata.nav === 'addons' && ad.items.some(function (i) { return i.url === 'stremio:refresh'; }), 'addons page has sync');
 var set = open('stremio:settings');
