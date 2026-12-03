@@ -7,9 +7,30 @@
 <!-- PROJECT SHIELDS -->
 <div align="center">
 
-[![Stargazers][stars-shield]][stars-url]
-[![Forks][forks-shield]][forks-url]
-[![Issues][issues-shield]][issues-url]
+  <a href="https://github.com/akram-vzx/ps3mio/stargazers">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=0e75b6">
+      <img alt="Stars" src="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=0e75b6">
+    </picture>
+  </a>
+  <a href="https://github.com/akram-vzx/ps3mio/network/members">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=6f42c1">
+      <img alt="Forks" src="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=6f42c1">
+    </picture>
+  </a>
+  <a href="https://github.com/akram-vzx/ps3mio/releases">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=0d1117&color=44bb00">
+      <img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=ffffff&color=44bb00">
+    </picture>
+  </a>
+  <a href="https://github.com/akram-vzx/ps3mio/blob/main/LICENSE">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=e8743b">
+      <img alt="License" src="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=e8743b">
+    </picture>
+  </a>
 
 </div>
 
@@ -67,7 +88,7 @@
 | Workflow | الناتج | التشغيل |
 |---|---|---|
 | Engine - Android APK | `ps3mio-engine.apk` | تلقائي عند كل رفع يمس `engine/` |
-| Engine - PS3 PKG | `ps3mio.pkg` و `ps3mio_geohot.pkg`، تُنشر كـ [Release](https://github.com/akram-vzx/ps3mio/releases) باسم الموجود في `engine/RELEASE` | تلقائي عند كل رفع يمس `engine/` (إصدار موجود مسبقاً لا يُمس) |
+| Engine - PS3 PKG | `ps3mio.pkg`، تُنشر كـ [Release](https://github.com/akram-vzx/ps3mio/releases) باسم الموجود في `engine/RELEASE` | تلقائي عند كل رفع يمس `engine/` (إصدار موجود مسبقاً لا يُمس) |
 
 نسخة أندرويد هي نفس المحرك والمشغل والواجهة الموجودة في نسخة PS3، لذلك تُستخدم لتجربة التعديلات بسرعة.
 
@@ -94,6 +115,12 @@
 - [x] حواف مستديرة للبوسترات وللمربع المحدد
 - [ ] التجربة على جهاز PS3 حقيقي
 
+## الدعم
+
+إن أفادك ps3mio يمكنك دعم تطويره:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Q8K02BPH43)
+
 ## تاريخ النجوم
 
 </div>
@@ -110,7 +137,9 @@
 
 ## الرخصة
 
-ps3mio مبني على Movian الموزَّع برخصة GPL-3.0. راجع مستودع Movian لمعرفة التفاصيل.
+Copyright (C) 2026 Akram AHED.
+
+ps3mio برنامج حر، موزَّع برخصة GNU GPL v3.0 (راجع ملف [LICENSE](LICENSE)). وهو مبني على Movian الذي يستخدم GPL-3.0 أيضاً.
 
 ## شكر وتقدير
 
@@ -123,10 +152,4 @@ ps3mio مبني على Movian الموزَّع برخصة GPL-3.0. راجع مس
 
 </div>
 
-[forks-shield]: https://img.shields.io/github/forks/akram-vzx/ps3mio.svg?style=for-the-badge
-[forks-url]: https://github.com/akram-vzx/ps3mio/network/members
-[stars-shield]: https://img.shields.io/github/stars/akram-vzx/ps3mio.svg?style=for-the-badge
-[stars-url]: https://github.com/akram-vzx/ps3mio/stargazers
-[issues-shield]: https://img.shields.io/github/issues/akram-vzx/ps3mio.svg?style=for-the-badge
-[issues-url]: https://github.com/akram-vzx/ps3mio/issues
 [product-screenshot]: docs/images/screenshot.png

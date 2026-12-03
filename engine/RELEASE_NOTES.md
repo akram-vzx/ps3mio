@@ -1,4 +1,4 @@
-# ps3mio v0.9.2
+# ps3mio v0.9.4
 
 > [!CAUTION]
 > **Please help me improve this app!**
@@ -15,7 +15,6 @@
 
 ## Files
 - `ps3mio.pkg` - the PS3 package.
-- `ps3mio_geohot.pkg` - a second package variant produced by the same build.
 
 ## What is in it
 - Stremio-style interface: Board, Discover, Library, Search, Addons, Settings.
@@ -26,6 +25,7 @@
 - Continue Watching like Stremio (also items played without being added to the library, newest first) with a progress bar on each poster.
 - Yellow check on watched episodes of a series.
 - Stream rows show codec, seeders and file size.
+- Network requests that the server resets ("Connection was reset by peer") are retried automatically, and failures are written to the log.
 - Subtitle language settings in the app settings: preferred language, second preferred language, and an option to show only the preferred languages.
 - A circular buffering indicator: the percentage counts up smoothly and moves as soon as peers connect and data arrives.
 - Subtitle options inside the player: offset (100 ms steps), size, white or yellow, outline and shadow.

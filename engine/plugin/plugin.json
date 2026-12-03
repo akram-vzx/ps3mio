@@ -4,7 +4,7 @@
   "file": "stremio.js",
   "apiversion": 2,
   "title": "ps3mio Stremio",
-  "version": "0.9.2",
+  "version": "0.9.4",
   "author": "community",
   "synopsis": "Stremio addon client for Movian (catalogs, search, library, streams, subtitles)",
   "category": "video",

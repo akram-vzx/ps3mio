@@ -7,9 +7,30 @@
 <!-- PROJECT SHIELDS -->
 <div align="center">
 
-[![Stargazers][stars-shield]][stars-url]
-[![Forks][forks-shield]][forks-url]
-[![Issues][issues-shield]][issues-url]
+  <a href="https://github.com/akram-vzx/ps3mio/stargazers">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=0e75b6">
+      <img alt="Stars" src="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=0e75b6">
+    </picture>
+  </a>
+  <a href="https://github.com/akram-vzx/ps3mio/network/members">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=6f42c1">
+      <img alt="Forks" src="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=6f42c1">
+    </picture>
+  </a>
+  <a href="https://github.com/akram-vzx/ps3mio/releases">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=0d1117&color=44bb00">
+      <img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=ffffff&color=44bb00">
+    </picture>
+  </a>
+  <a href="https://github.com/akram-vzx/ps3mio/blob/main/LICENSE">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=e8743b">
+      <img alt="License" src="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=e8743b">
+    </picture>
+  </a>
 
 </div>
 
@@ -48,6 +69,7 @@
       </ul>
     </li>
     <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#support">Support</a></li>
     <li><a href="#star-history">Star History</a></li>
     <li><a href="#license">License</a></li>
     <li><a href="#acknowledgments">Acknowledgments</a></li>
@@ -92,7 +114,7 @@ The PS3 packages are published under **Releases**. The Android APK is not a rele
 | Workflow | Output | When it runs |
 |---|---|---|
 | Engine - Android APK | `ps3mio-engine.apk` | Automatically on every push that touches `engine/` |
-| Engine - PS3 PKG | `ps3mio.pkg` and `ps3mio_geohot.pkg`, published as a [Release](https://github.com/akram-vzx/ps3mio/releases) named in `engine/RELEASE` | Automatically on every push that touches `engine/` (a release that already exists is left alone) |
+| Engine - PS3 PKG | `ps3mio.pkg`, published as a [Release](https://github.com/akram-vzx/ps3mio/releases) named in `engine/RELEASE` | Automatically on every push that touches `engine/` (a release that already exists is left alone) |
 
 The Android build is the same engine, player and interface as the PS3 build, so it is used to test changes quickly.
 
@@ -126,6 +148,15 @@ See the [open issues](https://github.com/akram-vzx/ps3mio/issues) for known prob
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
+<!-- SUPPORT -->
+## Support
+
+If ps3mio is useful to you, you can support its development:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Q8K02BPH43)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
 <!-- STAR HISTORY -->
 ## Star History
 
@@ -142,7 +173,9 @@ See the [open issues](https://github.com/akram-vzx/ps3mio/issues) for known prob
 <!-- LICENSE -->
 ## License
 
-ps3mio is built on Movian, which is distributed under the GPL-3.0 license. See the Movian repository for details.
+Copyright (C) 2026 Akram AHED.
+
+ps3mio is free software, distributed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). It is built on Movian, which is GPL-3.0 as well.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -157,12 +190,6 @@ ps3mio is built on Movian, which is distributed under the GPL-3.0 license. See t
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 <!-- MARKDOWN LINKS & IMAGES -->
-[forks-shield]: https://img.shields.io/github/forks/akram-vzx/ps3mio.svg?style=for-the-badge
-[forks-url]: https://github.com/akram-vzx/ps3mio/network/members
-[stars-shield]: https://img.shields.io/github/stars/akram-vzx/ps3mio.svg?style=for-the-badge
-[stars-url]: https://github.com/akram-vzx/ps3mio/stargazers
-[issues-shield]: https://img.shields.io/github/issues/akram-vzx/ps3mio.svg?style=for-the-badge
-[issues-url]: https://github.com/akram-vzx/ps3mio/issues
 [product-screenshot]: docs/images/screenshot.png
 [Movian-badge]: https://img.shields.io/badge/Movian-engine-7b5bf5?style=for-the-badge
 [Movian-url]: https://github.com/andoma/movian

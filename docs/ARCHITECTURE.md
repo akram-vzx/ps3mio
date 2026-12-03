@@ -48,6 +48,12 @@
 - علامة الصح الصفراء على الحلقات: الإضافة تفك حقل `state.watched` (`<anchor>:<length>:<base64 zlib>`) بدالة inflate مكتوبة داخلها، وتجعل الـ bit i للفيديو i حسب ترتيب `meta.videos`، وتُظهرها في `items/s/default.view` (فوق الصورة، أو قبل العنوان إن لم تكن هناك صورة). ترتيب البتات (من الأقل أهمية) مأخوذ من معرفتي بصيغة Stremio ولم يُختبر على بيانات حقيقية.
 - سطر الـ stream: codec | Seeds | حجم الملف، من نص الإضافة (رموز 👤 🌱 💾 …) أو من حقولها (`seeders`، `behaviorHints.videoSize`).
 
+## الشارات والرخصة وتحميلات
+- شارة Downloads في README = تحميلات ملفات الإصدارات على GitHub + تحميلات Brewology. الـ workflow `downloads-badge.yml` (كل 30 دقيقة وعند نشر إصدار) يشغّل `.github/scripts/downloads.py` الذي يكتب `.github/badges/downloads.json` (صيغة endpoint لـ shields). إن منعت Brewology الطلبات الآلية يبقى آخر رقم محفوظ في `brewology-downloads.txt` ويمكن تعديله يدوياً.
+- تغيّر الشارة يعني أن البوت يرفع commit؛ قبل أي `git push` نفّذ `git pull` كي لا يُرفض الرفع.
+- الرخصة GPL-3.0 (ملف `LICENSE`)، لأن المشروع تعديل على Movian.
+- أخطاء الشبكة المؤقتة (`Connection was reset by peer`) تُعاد حتى 3 مرات في `fetchJSON`، وكل محاولة فاشلة تُكتب في الـ log.
+
 ## الإصدارات
 `engine/RELEASE` يحدد اسم إصدار PS3 (v1.0 ...). عند كل رفع يمس `engine/` يُبنى PS3 وإن لم يكن لهذا الاسم إصدار يُنشأ مع ملفات pkg، وإلا لا يُمس. لإصدار جديد غيّر الملف إلى v1.1. أما APK فيبقى artifact في Actions.
 

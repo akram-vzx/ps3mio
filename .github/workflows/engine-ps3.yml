@@ -110,7 +110,7 @@ jobs:
           for f in next/build/*.pkg; do
             [ -f "$f" ] || continue
             case "$f" in
-              *geohot*) cp "$f" out/ps3mio_geohot.pkg ;;
+              *geohot*) ;;   # the geohot variant is not published
               *) cp "$f" out/ps3mio.pkg ;;
             esac
           done
@@ -132,8 +132,6 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists - edit engine/RELEASE to publish a new one."
           else
-            FILES="out/ps3mio.pkg"
-            test -f out/ps3mio_geohot.pkg && FILES="$FILES out/ps3mio_geohot.pkg"
-            gh release create "$TAG" $FILES \
+            gh release create "$TAG" out/ps3mio.pkg \
               --target "$GITHUB_SHA" --latest --title "ps3mio $TAG" --notes-file engine/RELEASE_NOTES.md
           fi

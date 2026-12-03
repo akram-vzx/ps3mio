@@ -4,7 +4,7 @@ var code = fs.readFileSync(path.join(__dirname, '../plugin/stremio.js'), 'utf8')
 
 var zlib = require('zlib');
 var WATCHED = 'tt2:0:1:3:' + zlib.deflateSync(Buffer.from([5])).toString('base64');   // bits 0 and 2 of 3 videos
-var routes = [], searchers = [], notes = [], fetched = [];
+var routes = [], searchers = [], notes = [], fetched = [], failNext = 0;
 function deep() {
   var store = {};
   return new Proxy(store, {
@@ -104,6 +104,7 @@ var sandbox = {
         Searcher: function (t, i, cb) { searchers.push(cb); } };
       case 'movian/http': return { request: function (url, ctrl) {
         fetched.push(url);
+        if (failNext > 0) { failNext--; throw new Error('NET - Connection was reset by peer'); }
         if (!(url in db)) return { toString: function () { return ''; }, statuscode: 404 };
         var v = db[url];
         if (typeof v === 'function') v = v(JSON.parse((ctrl && ctrl.postdata) || '{}'));
@@ -200,6 +201,9 @@ function codecCheck(str) {
   for (var i = 0; i < r.length; i++) if (r[i][1].test(str)) return r[i][0];
   return '';
 }
+failNext = 2;
+var stRetry = open('stremio:streams:movie:tt1:Heat');
+assert(failNext === 0 && stRetry.items.filter(function (i) { return /^videoparams:/.test(i.url || ''); }).length === 4, 'connection reset by peer: the request is retried and the streams still load');
 var st1 = open('stremio:streams:movie:tt1:Heat');
 var vids = st1.items.filter(function (i) { return /^videoparams:/.test(i.url || ''); });
 assert(vids.length === 4 && vids[0].type === 'video', 'torrent + direct streams are video items (YouTube-only stream hidden)');
@@ -262,7 +266,8 @@ assert(pk2.redirected === 'stremio:settings' && store.cfg_subLang === 'ara', 'pi
 store.cfg_subLang = 'eng';
 assert(set2.items.some(function (i) { return /Preferred subtitles language:/.test((i.md || {}).title || '') && /pick:subLang/.test(i.url || ''); }), 'language settings open a list');
 var vers = open('stremio:settings');
-assert(vers.items.some(function (i) { return /ps3mio v0\.9\.2/.test((i.md || {}).title || ''); }), 'version shown in settings');
+assert(vers.items[vers.items.length - 1].md.title === 'made by Akram AHED   |   Github: akram-vzx', 'credit line is the last line of the settings');
+assert(vers.items.some(function (i) { return /ps3mio v0\.9\.4/.test((i.md || {}).title || ''); }), 'version shown in settings');
 var rf = open('stremio:refresh');
 assert(rf.redirected === 'stremio:start', 'refresh returns to board');
 var lo = open('stremio:logout');

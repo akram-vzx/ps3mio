@@ -14,7 +14,7 @@
 
   var PFX = 'stremio:';
   var UA = 'ps3mio/0.3 (Stremio client)';
-  var VERSION = 'v0.9.2';
+  var VERSION = 'v0.9.4';
   var PLATFORM = 'ps3';   // the build patch sets 'android' for the Android test build
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
@@ -162,15 +162,23 @@
       ctrl.postdata = JSON.stringify(opt.post);
       ctrl.headers['Content-Type'] = 'application/json';
     }
-    try {
-      var r = http.request(viaRelay(url), ctrl);
-      var txt = r.toString();
-      if (!txt) { lastErr = 'empty response (' + r.statuscode + ')'; return null; }
-      return JSON.parse(txt);
-    } catch (e) {
-      lastErr = String(e);
-      return null;
+    // A connection that the server closed (NET - Connection was reset by peer) is retried: on the PS3
+    // this is common with TLS and a pooled connection, and the second try works.
+    var attempt, e;
+    for (attempt = 1; attempt <= 3; attempt++) {
+      try {
+        var r = http.request(viaRelay(url), ctrl);
+        var txt = r.toString();
+        if (!txt) { lastErr = 'empty response (' + r.statuscode + ')'; return null; }
+        return JSON.parse(txt);
+      } catch (ex) {
+        e = ex;
+        lastErr = String(ex);
+        console.log('stremio: request failed (try ' + attempt + '/3): ' + String(url).substr(0, 90) + '  ->  ' + lastErr);
+        if (!/reset|closed|timeout|timed out|refused|broken|NET/i.test(lastErr)) break;
+      }
     }
+    return null;
   }
 
   function api(method, body) {
@@ -1106,6 +1114,7 @@
     });
     pg.appendPassiveItem('separator', '', { title: T('Info') });
     pg.appendItem(PFX + 'settings', 'directory', { title: 'ps3mio ' + VERSION + '  -  Stremio client' });
+    pg.appendItem(PFX + 'settings', 'directory', { title: 'made by Akram AHED   |   Github: akram-vzx' });
   });
 
   new page.Route('^stremio:cfg:(.+)$', function (pg, key) {
