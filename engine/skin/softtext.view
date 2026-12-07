@@ -1,0 +1,25 @@
+// ps3mio - SOFT_LABEL: a label with a soft dark halo behind the letters (no offset, about 35%),
+// so the text stands out on bright backgrounds.
+#define SOFT_LABEL(CAP, SZ, ALPHA, LINES) {
+  widget(container_z, {
+    autohide: true;
+
+    widget(label, {
+      caption: CAP;
+      size: SZ;
+      maxlines: LINES;
+      outline: true;
+      color: 0;
+      alpha: 0.35;
+      filterConstraintX: true;
+    });
+
+    widget(label, {
+      caption: CAP;
+      size: SZ;
+      maxlines: LINES;
+      alpha: ALPHA;
+      filterConstraintX: true;
+    });
+  });
+}

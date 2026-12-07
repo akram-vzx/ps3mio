@@ -7,30 +7,7 @@
 <!-- PROJECT SHIELDS -->
 <div align="center">
 
-  <a href="https://github.com/akram-vzx/ps3mio/stargazers">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=0e75b6">
-      <img alt="Stars" src="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=0e75b6">
-    </picture>
-  </a>
-  <a href="https://github.com/akram-vzx/ps3mio/network/members">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=6f42c1">
-      <img alt="Forks" src="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=6f42c1">
-    </picture>
-  </a>
-  <a href="https://github.com/akram-vzx/ps3mio/releases">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=0d1117&color=44bb00">
-      <img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=ffffff&color=44bb00">
-    </picture>
-  </a>
-  <a href="https://github.com/akram-vzx/ps3mio/blob/main/LICENSE">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=e8743b">
-      <img alt="License" src="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=e8743b">
-    </picture>
-  </a>
+<a href="https://github.com/akram-vzx/ps3mio/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=0e75b6"><img alt="Stars" src="https://img.shields.io/github/stars/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=0e75b6"></picture></a> <a href="https://github.com/akram-vzx/ps3mio/network/members"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=6f42c1"><img alt="Forks" src="https://img.shields.io/github/forks/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=6f42c1"></picture></a> <a href="https://github.com/akram-vzx/ps3mio/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=0d1117&color=44bb00"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fakram-vzx%2Fps3mio%2Fmain%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge&labelColor=ffffff&color=44bb00"></picture></a> <a href="https://github.com/akram-vzx/ps3mio/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=0d1117&color=e8743b"><img alt="License" src="https://img.shields.io/github/license/akram-vzx/ps3mio?style=for-the-badge&labelColor=ffffff&color=e8743b"></picture></a>
 
 </div>
 

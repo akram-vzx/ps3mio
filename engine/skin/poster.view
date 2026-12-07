@@ -18,26 +18,48 @@ widget(container_z, {
       width: 9em;
       height: 13.5em;
 
+      // title card behind the poster: visible when the poster cannot be loaded
       widget(image, {
-        source: $self.metadata.icon;
+        source: "skin://icons/m7_posterhl.svg";
+        color: [0.14, 0.13, 0.19];
+      });
+      widget(label, {
+        align: center;
+        padding: 0.5em;
+        maxlines: 5;
+        size: 1.1em;
+        alpha: 0.6;
+        caption: $self.metadata.title;
+      });
+
+      widget(image, {
+        // if the first load fails, the same picture is loaded again as a JPEG through a proxy
+        source: select(isError(), $self.metadata.iconAlt, $self.metadata.icon);
         cornerRadius: 14;
       });
 
-      // watch progress (Continue Watching): thin purple bar along the bottom of the poster
+      // watch progress (Continue Watching): purple capsule along the bottom of the poster
       widget(container_y, {
         hidden: isVoid($self.metadata.progress);
         padding: [0.7em, 0, 0.7em, 0.6em];
         space(1);
         widget(container_z, {
           height: 0.4em;
-          widget(quad, {
-            color: 0;
-            alpha: 0.65;
+
+          // track
+          widget(container_x, {
+            widget(image, { source: "skin://icons/m7_capl.svg"; width: 0.2em; color: 0; alpha: 0.65; });
+            widget(quad, { color: 0; alpha: 0.65; });
+            widget(image, { source: "skin://icons/m7_capr.svg"; width: 0.2em; color: 0; alpha: 0.65; });
           });
-          widget(bar, {
-            fill: select(isVoid($self.metadata.progress), 0, $self.metadata.progress);
-            color1: [0.48, 0.36, 0.96];
-            color2: [0.62, 0.52, 1.0];
+
+          // progress
+          widget(container_x, {
+            align: left;
+            width: select(isVoid($self.metadata.progress) || $self.metadata.progress < 0.07, 0.55em, 7.6em * $self.metadata.progress);
+            widget(image, { source: "skin://icons/m7_capl.svg"; width: 0.2em; color: [0.48, 0.36, 0.96]; });
+            widget(quad, { color: [0.48, 0.36, 0.96]; });
+            widget(image, { source: "skin://icons/m7_capr.svg"; width: 0.2em; color: [0.48, 0.36, 0.96]; });
           });
         });
       });

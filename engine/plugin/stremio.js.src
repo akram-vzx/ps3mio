@@ -14,7 +14,7 @@
 
   var PFX = 'stremio:';
   var UA = 'ps3mio/0.3 (Stremio client)';
-  var VERSION = 'v0.9.4';
+  var VERSION = 'v0.9.5';
   var PLATFORM = 'ps3';   // the build patch sets 'android' for the Android test build
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
@@ -329,6 +329,7 @@
   function appendMeta(pg, m, fallbackType) {
     var type = m.type || fallbackType;
     var md = { title: metaTitle(m), icon: img(m.poster || m.logo) };
+    if (md.icon) md.iconAlt = imgAlt(md.icon);
     var d = [];
     if (m.imdbRating) { md.rating = Math.round(parseFloat(m.imdbRating) * 10); d.push('IMDb ' + m.imdbRating); }
     if (m.genres && m.genres.length) d.push(clean(m.genres.join(', ')));
@@ -691,11 +692,21 @@
   // ------------------------------------------------------------------
   // Model helpers for the ps3mio skin pages (board rows, filters, details)
   // ------------------------------------------------------------------
+  // Some posters do not load in the player (image format / server answer). The skin then tries this URL:
+  // the same picture converted to JPEG by a public image proxy.
+  function imgAlt(u) {
+    if (!u) return undefined;
+    return 'https://wsrv.nl/?url=' + encodeURIComponent(String(u)) + '&output=jpg&q=85&w=420';
+  }
+
   function nodeItem(node, url, title, icon) {
     node.url = url;
     node.type = 'directory';
     node.metadata.title = title;
-    if (icon) node.metadata.icon = icon;
+    if (icon) {
+      node.metadata.icon = icon;
+      node.metadata.iconAlt = imgAlt(icon);
+    }
   }
 
   function writeRow(pg, idx, title, metas, fallbackType) {
@@ -931,13 +942,13 @@
     }
     var name = clean(meta.name || id);
     pg.metadata.title = name;
-    if (meta.poster) pg.metadata.icon = img(meta.poster);
+    if (meta.poster) { pg.metadata.icon = img(meta.poster); pg.metadata.iconAlt = imgAlt(pg.metadata.icon); }
     if (meta.logo) pg.metadata.logo = img(meta.logo);
     if (meta.background) pg.metadata.background = img(meta.background);
     var info = [];
     if (meta.releaseInfo || meta.year) info.push(clean(meta.releaseInfo || meta.year));
     if (meta.runtime) info.push(clean(meta.runtime));
-    if (meta.imdbRating) info.push('IMDb ' + meta.imdbRating);
+    if (meta.imdbRating) pg.metadata.imdb = String(meta.imdbRating);
     pg.metadata.info = info.join('    ');
     if (meta.genres && meta.genres.length) pg.metadata.genres = clean(meta.genres.join(', '));
     var desc = clean(meta.description || '');

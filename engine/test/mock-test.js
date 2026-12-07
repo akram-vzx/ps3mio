@@ -267,7 +267,7 @@ store.cfg_subLang = 'eng';
 assert(set2.items.some(function (i) { return /Preferred subtitles language:/.test((i.md || {}).title || '') && /pick:subLang/.test(i.url || ''); }), 'language settings open a list');
 var vers = open('stremio:settings');
 assert(vers.items[vers.items.length - 1].md.title === 'made by Akram AHED   |   Github: akram-vzx', 'credit line is the last line of the settings');
-assert(vers.items.some(function (i) { return /ps3mio v0\.9\.4/.test((i.md || {}).title || ''); }), 'version shown in settings');
+assert(vers.items.some(function (i) { return /ps3mio v0\.9\.5/.test((i.md || {}).title || ''); }), 'version shown in settings');
 var rf = open('stremio:refresh');
 assert(rf.redirected === 'stremio:start', 'refresh returns to board');
 var lo = open('stremio:logout');

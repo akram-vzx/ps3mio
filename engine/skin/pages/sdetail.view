@@ -1,5 +1,6 @@
 #import "skin://theme.view"
 #import "skin://nav.view"
+#import "skin://softtext.view"
 
 // Title page: poster, logo / title, info, genres, description + seasons / Watch button
 widget(container_x, {
@@ -19,10 +20,28 @@ widget(container_x, {
       widget(container_x, {
         margin: [0.5em, 1em, 0.5em, 1em];
 
-        widget(image, {
-          source: $self.model.metadata.icon;
+        widget(container_z, {
           width: 12em;
           height: 18em;
+
+          // poster title card behind the image: stays visible when the poster cannot be loaded
+          widget(image, {
+            source: "skin://icons/m7_posterhl.svg";
+            color: [0.14, 0.13, 0.19];
+          });
+          widget(label, {
+            align: center;
+            padding: 0.6em;
+            maxlines: 5;
+            size: 1.3em;
+            alpha: 0.6;
+            caption: $self.model.metadata.title;
+          });
+
+          widget(image, {
+            source: select(isError(), $self.model.metadata.iconAlt, $self.model.metadata.icon);
+            cornerRadius: 16;
+          });
         });
 
         widget(container_y, {
@@ -43,37 +62,43 @@ widget(container_x, {
             filterConstraintX: true;
           });
 
-          widget(label, {
-            autohide: true;
-            caption: $self.model.metadata.info;
-            size: 1.4em;
-            alpha: 0.7;
+          widget(container_x, {
             margin: [0, 0.6em, 0, 0];
+            spacing: 0.7em;
+
+            SOFT_LABEL($self.model.metadata.info, 1.4em, 0.85, 1);
+
+            // IMDb rating in a gold rounded box
+            widget(container_z, {
+              hidden: isVoid($self.model.metadata.imdb);
+              widget(image, {
+                source: "skin://icons/m7_pill.svg";
+                color: [0.96, 0.77, 0.09];
+              });
+              widget(label, {
+                padding: [0.55em, 0.12em];
+                size: 1.3em;
+                bold: true;
+                color: [0.07, 0.07, 0.07];
+                caption: "IMDb " + $self.model.metadata.imdb;
+              });
+            });
+            space(1);
           });
 
-          widget(label, {
-            autohide: true;
-            caption: $self.model.metadata.genres;
-            size: 1.3em;
+          widget(container_y, {
             margin: [0, 0.3em, 0, 0.3em];
+            SOFT_LABEL($self.model.metadata.genres, 1.3em, 1, 1);
           });
 
-          widget(label, {
-            autohide: true;
-            caption: $self.model.metadata.description;
-            size: 1.3em;
-            maxlines: 7;
-            filterConstraintX: true;
+          widget(container_y, {
             margin: [0, 0.5em, 0, 0.5em];
+            SOFT_LABEL($self.model.metadata.description, 1.3em, 1, 7);
           });
 
-          widget(label, {
-            autohide: true;
-            caption: $self.model.metadata.cast;
-            size: 1.1em;
-            alpha: 0.6;
-            maxlines: 2;
-            filterConstraintX: true;
+          widget(container_y, {
+            margin: 0;
+            SOFT_LABEL($self.model.metadata.cast, 1.1em, 0.7, 2);
           });
         });
       });

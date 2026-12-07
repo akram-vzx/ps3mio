@@ -101,7 +101,7 @@ jobs:
 
       - name: Build
         working-directory: next
-        run: make -j"$(nproc)" all APPNAMEUSER=ps3mio PKGNAME=ps3mio
+        run: make -j"$(nproc)" all APPNAMEUSER=ps3mio PKGNAME=ps3mio APPID=PS3M00001
 
       - name: Collect
         run: |

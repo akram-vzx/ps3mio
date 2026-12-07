@@ -1,4 +1,7 @@
-# ps3mio v0.9.4
+# ps3mio v0.9.5
+
+> [!IMPORTANT]
+> **The next update, v1.0, will be released in about a week. It will be tested on a real PS3 and will fix all the previous bugs.**
 
 > [!CAUTION]
 > **Please help me improve this app!**
@@ -8,7 +11,7 @@
 > 1. **Press "Enable log" at the bottom of the app settings (Settings > Advanced). The app will exit.**
 > 2. **Open the app again. The log is now enabled for this session.**
 > 3. **Trigger the bug.**
-> 4. **Copy the log from `/dev_hdd0/game/HTSS00004/USRDIR/ps3mio/log.txt` to your device.**
+> 4. **Copy the log from `/dev_hdd0/game/PS3M00001/USRDIR/ps3mio/log.txt` to your device.**
 > 5. **The log turns off by itself when you exit the app.**
 >
 > **Send your issues on the [Issues page](https://github.com/akram-vzx/ps3mio/issues) together with the log file.**
@@ -25,6 +28,8 @@
 - Continue Watching like Stremio (also items played without being added to the library, newest first) with a progress bar on each poster.
 - Yellow check on watched episodes of a series.
 - Stream rows show codec, seeders and file size.
+- The PS3 package now installs under its own ID (PS3M00001), so it no longer replaces Movian-Next. Uninstall the older ps3mio build first.
+- Posters that failed to load are retried; the title is shown when a poster is missing.
 - Network requests that the server resets ("Connection was reset by peer") are retried automatically, and failures are written to the log.
 - Subtitle language settings in the app settings: preferred language, second preferred language, and an option to show only the preferred languages.
 - A circular buffering indicator: the percentage counts up smoothly and moves as soon as peers connect and data arrives.

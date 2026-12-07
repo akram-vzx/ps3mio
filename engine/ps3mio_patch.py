@@ -19,6 +19,22 @@ def warn(msg):
     problems.append(msg)
     print("::warning::m7io patch: " + msg)
 
+
+def diag_lines(path, patterns, limit=14):
+    """When a marker is missing, show the nearby lines of the file in the build log."""
+    full = os.path.join(root, path)
+    if not os.path.exists(full):
+        print("   (diag) %s does not exist" % path)
+        return
+    n = 0
+    with open(full, encoding="utf-8", errors="replace") as fh:
+        for i, line in enumerate(fh, 1):
+            if any(re.search(pt, line) for pt in patterns):
+                print("   (diag) %s:%d: %s" % (path, i, line.rstrip()[:160]))
+                n += 1
+                if n >= limit:
+                    break
+
 def rd(rel):
     p = os.path.join(root, rel)
     if not os.path.exists(p):
@@ -414,7 +430,7 @@ if s is not None and "ps3mio_fd" not in s:
 #if defined(__ANDROID__)
         static const char *dirs[] = {"/storage/emulated/0/Download/ps3mio", "/sdcard/Download/ps3mio", NULL};
 #else
-        static const char *dirs[] = {"/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
+        static const char *dirs[] = {"/dev_hdd0/game/PS3M00001/USRDIR/ps3mio", "/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
 #endif
         int di;
 #if !defined(__ANDROID__)
@@ -1095,6 +1111,7 @@ if s is not None and "m7_arabic_prepare" not in s:
             ok = True
     if not ok:
         warn("freetype.c: text_render not found (Arabic text will not be joined / reordered)")
+        diag_lines("src/text/freetype.c", [r"text_render", r"bidi|fribidi|arabic|shap"])
 
 # ---- 12. fonts: bundled Arabic+English text font (also the fallback for glyphs Liberation lacks) ----
 fonts_dir = None
@@ -1133,6 +1150,7 @@ if fonts_dir and os.path.isdir(fonts_dir):
             print("ok  freetype.c: ps3mio text font registered")
         else:
             warn("freetype.c: freetype_load_default_font marker not found (ps3mio font not used)")
+            diag_lines("src/text/freetype.c", [r"freetype_load_default_font", r"fonts/", r"font.*\.[to]tf"])
 elif plugin_dir:
     warn("fonts folder not found - fonts not bundled")
 
@@ -1561,7 +1579,7 @@ if s is not None and "m7io_logon" not in s:
 static int
 m7io_logon(prop_t *page, const char *url, int sync)
 {
-  static const char *dirs[] = {"/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
+  static const char *dirs[] = {"/dev_hdd0/game/PS3M00001/USRDIR/ps3mio", "/dev_hdd0/game/HTSS00004/USRDIR/ps3mio", "/dev_usb000/ps3mio", "/dev_hdd0/ps3mio", NULL};
   int i, done = 0;
 
   for(i = 0; dirs[i] != NULL && !done; i++) {
