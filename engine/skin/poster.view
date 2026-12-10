@@ -18,23 +18,8 @@ widget(container_z, {
       width: 9em;
       height: 13.5em;
 
-      // title card behind the poster: visible when the poster cannot be loaded
       widget(image, {
-        source: "skin://icons/m7_posterhl.svg";
-        color: [0.14, 0.13, 0.19];
-      });
-      widget(label, {
-        align: center;
-        padding: 0.5em;
-        maxlines: 5;
-        size: 1.1em;
-        alpha: 0.6;
-        caption: $self.metadata.title;
-      });
-
-      widget(image, {
-        // if the first load fails, the same picture is loaded again as a JPEG through a proxy
-        source: select(isError(), $self.metadata.iconAlt, $self.metadata.icon);
+        source: $self.metadata.icon;
         cornerRadius: 14;
       });
 
@@ -46,20 +31,32 @@ widget(container_z, {
         widget(container_z, {
           height: 0.4em;
 
-          // track
-          widget(container_x, {
-            widget(image, { source: "skin://icons/m7_capl.svg"; width: 0.2em; color: 0; alpha: 0.65; });
-            widget(quad, { color: 0; alpha: 0.65; });
-            widget(image, { source: "skin://icons/m7_capr.svg"; width: 0.2em; color: 0; alpha: 0.65; });
+          // track: a bar with a circle on each end
+          widget(container_z, {
+            widget(container_x, {
+              padding: [0.2em, 0, 0.2em, 0];
+              widget(quad, { color: 0; alpha: 0.65; });
+            });
+            widget(container_x, {
+              widget(image, { source: "skin://icons/m7_dot.svg"; width: 0.4em; color: 0; alpha: 0.65; });
+              space(1);
+              widget(image, { source: "skin://icons/m7_dot.svg"; width: 0.4em; color: 0; alpha: 0.65; });
+            });
           });
 
-          // progress
-          widget(container_x, {
+          // progress: the same shape, as wide as the progress
+          widget(container_z, {
             align: left;
-            width: select(isVoid($self.metadata.progress) || $self.metadata.progress < 0.07, 0.55em, 7.6em * $self.metadata.progress);
-            widget(image, { source: "skin://icons/m7_capl.svg"; width: 0.2em; color: [0.48, 0.36, 0.96]; });
-            widget(quad, { color: [0.48, 0.36, 0.96]; });
-            widget(image, { source: "skin://icons/m7_capr.svg"; width: 0.2em; color: [0.48, 0.36, 0.96]; });
+            width: select(isVoid($self.metadata.progress) || $self.metadata.progress < 0.07, 0.8em, 7.6em * $self.metadata.progress);
+            widget(container_x, {
+              padding: [0.2em, 0, 0.2em, 0];
+              widget(quad, { color: [0.48, 0.36, 0.96]; });
+            });
+            widget(container_x, {
+              widget(image, { source: "skin://icons/m7_dot.svg"; width: 0.4em; color: [0.48, 0.36, 0.96]; });
+              space(1);
+              widget(image, { source: "skin://icons/m7_dot.svg"; width: 0.4em; color: [0.48, 0.36, 0.96]; });
+            });
           });
         });
       });

@@ -1,4 +1,4 @@
-# ps3mio v0.9.5
+# ps3mio v0.9.6
 
 > [!IMPORTANT]
 > **The next update, v1.0, will be released in about a week. It will be tested on a real PS3 and will fix all the previous bugs.**
@@ -29,7 +29,10 @@
 - Yellow check on watched episodes of a series.
 - Stream rows show codec, seeders and file size.
 - The PS3 package now installs under its own ID (PS3M00001), so it no longer replaces Movian-Next. Uninstall the older ps3mio build first.
-- Posters that failed to load are retried; the title is shown when a poster is missing.
+- Posters that did not load on Android now load (no flickering).
+- Login with phone: QR code page, the code is renewed every 2 minutes.
+- Stream rows show "Seeders: N".
+- Arabic subtitles: punctuation marks (? ! .) follow the right-to-left order.
 - Network requests that the server resets ("Connection was reset by peer") are retried automatically, and failures are written to the log.
 - Subtitle language settings in the app settings: preferred language, second preferred language, and an option to show only the preferred languages.
 - A circular buffering indicator: the percentage counts up smoothly and moves as soon as peers connect and data arrives.

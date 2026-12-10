@@ -740,6 +740,7 @@ getInteger(JNIEnv *env, jobject obj, const char *name)
 
 # ---- 11. Arabic: joining forms + right-to-left ordering (text_render has neither) -------------
 M7_BIDI = r'''
+
 /* ---------------------------------------------------------------------
  * ps3mio: Arabic shaping (joining forms) + bidirectional reordering.
  * text_render() lays glyphs out strictly left to right and never joins
@@ -936,7 +937,7 @@ static void
 m7_reorder(uint32_t *s, int n)
 {
   uint8_t *type, *lvl;
-  int base = -1, i, j, maxl = 0, minodd = 255;
+  int base = 1, i, j, maxl = 0, minodd = 255;   /* a line with Arabic is always right to left */
   int last = M7T_N;   /* last strong type seen: L or R */
 
   if(n < 2)
@@ -945,13 +946,8 @@ m7_reorder(uint32_t *s, int n)
   type = alloca(n);
   lvl  = alloca(n);
 
-  for(i = 0; i < n; i++) {
+  for(i = 0; i < n; i++)
     type[i] = m7_type(s[i]);
-    if(base < 0 && (type[i] == M7T_L || type[i] == M7T_R))
-      base = type[i] == M7T_R;
-  }
-  if(base < 0)
-    base = 1;
 
   /* weak types: digits after Latin text in a left to right line are Latin */
   last = base ? M7T_R : M7T_L;
@@ -1029,11 +1025,19 @@ m7_reorder(uint32_t *s, int n)
   }
 }
 
+/* invisible direction marks: no glyph in the fonts, and the line is treated as right to left anyway */
+static int
+m7_is_dirmark(uint32_t c)
+{
+  return c == 0x200E || c == 0x200F || (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069);
+}
+
 /* Returns a new malloc()ed string when the text contains Arabic, else NULL */
 static uint32_t *
 m7_arabic_prepare(const uint32_t *uc, int len, int *outlen)
 {
-  int i, has = 0, s, e;
+  static int m7_logged;
+  int i, o, has = 0, s, e, orig_len = len;
   uint32_t *buf;
 
   for(i = 0; i < len; i++) {
@@ -1048,18 +1052,28 @@ m7_arabic_prepare(const uint32_t *uc, int len, int *outlen)
   buf = malloc(sizeof(uint32_t) * (len + 1));
   if(buf == NULL)
     return NULL;
-  memcpy(buf, uc, sizeof(uint32_t) * len);
+  for(i = 0, o = 0; i < len; i++)
+    if(!m7_is_dirmark(uc[i]))
+      buf[o++] = uc[i];
+  len = o;
 
   s = 0;
   while(s < len) {
-    int n;
+    int n, seg_ar = 0;
     if(m7_is_linebreak(buf[s])) {
       s++;
       continue;
     }
     e = s;
-    while(e < len && !m7_is_linebreak(buf[e]))
+    while(e < len && !m7_is_linebreak(buf[e])) {
+      if(m7_is_ar_char(buf[e]))
+        seg_ar = 1;
       e++;
+    }
+    if(!seg_ar) {          /* a line without Arabic (an English line of the same subtitle): untouched */
+      s = e;
+      continue;
+    }
     n = m7_shape(buf + s, e - s);
     /* close the gap left by ligatures */
     if(n < e - s) {
@@ -1078,6 +1092,17 @@ m7_arabic_prepare(const uint32_t *uc, int len, int *outlen)
       m7_reorder(buf + a, b - a);
     }
     s = e;
+  }
+
+  if(m7_logged < 30) {            /* log.txt: what arrives and what is drawn (first 30 lines) */
+    char lin[260], lout[260];
+    int k, p = 0, q = 0;
+    m7_logged++;
+    for(k = 0; k < orig_len && k < 24 && p < (int)sizeof(lin) - 12; k++)
+      p += snprintf(lin + p, sizeof(lin) - p, "%X ", (unsigned)uc[k]);
+    for(k = 0; k < len && k < 24 && q < (int)sizeof(lout) - 12; k++)
+      q += snprintf(lout + q, sizeof(lout) - q, "%X ", (unsigned)buf[k]);
+    TRACE(TRACE_DEBUG, "M7BIDI", "in: %s| out: %s", lin, lout);
   }
   *outlen = len;
   return buf;

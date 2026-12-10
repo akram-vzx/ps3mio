@@ -1,0 +1,94 @@
+#import "skin://theme.view"
+
+// Login with phone: QR code + link + code, the code is renewed every 2 minutes (see the plugin).
+widget(container_z, {
+
+  widget(quad, {
+    color: [0.047, 0.043, 0.067];
+  });
+
+  widget(container_y, {
+    align: center;
+    spacing: 1em;
+    padding: [2em, 1em];
+
+    space(1);
+
+    widget(label, {
+      align: center;
+      font: "dataroot://res/fonts/ps3mio/title.ttf";
+      size: 3em;
+      color: [0.48, 0.36, 0.96];
+      caption: "On your Phone or PC open:";
+    });
+
+    // QR code in a white rounded square, the Stremio logo in the middle
+    widget(container_z, {
+      align: center;
+      width: 15em;
+      height: 15em;
+
+      widget(image, {
+        source: "skin://icons/m7_qrbg.svg";
+        color: [1, 1, 1];
+      });
+
+      widget(image, {
+        margin: 1.3em;
+        source: $self.model.metadata.qr;
+      });
+
+      widget(container_z, {
+        align: center;
+        width: 3.8em;
+        height: 3.8em;
+        widget(image, {
+          source: "skin://icons/m7_qrbg.svg";
+          color: [1, 1, 1];
+        });
+        widget(image, {
+          margin: 0.5em;
+          source: "skin://logo.png";
+        });
+      });
+    });
+
+    widget(label, {
+      align: center;
+      font: "dataroot://res/fonts/ps3mio/title.ttf";
+      size: 2.6em;
+      color: [0.48, 0.36, 0.96];
+      caption: "or type:";
+    });
+
+    widget(label, {
+      align: center;
+      size: 2em;
+      caption: $self.model.metadata.linkurl;
+    });
+
+    widget(label, {
+      align: center;
+      font: "dataroot://res/fonts/ps3mio/title.ttf";
+      size: 5em;
+      color: [0.48, 0.36, 0.96];
+      caption: $self.model.metadata.code;
+    });
+
+    widget(label, {
+      align: center;
+      size: 1.7em;
+      caption: $self.model.metadata.reset;
+    });
+
+    widget(label, {
+      align: center;
+      size: 1.4em;
+      alpha: 0.8;
+      maxlines: 3;
+      caption: $self.model.metadata.notice;
+    });
+
+    space(1);
+  });
+});

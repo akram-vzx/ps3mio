@@ -148,7 +148,12 @@ assert(filtersOf(home).length === 1 && /phone/i.test(filtersOf(home)[0].title), 
 
 // --- login via link code
 var login = open('stremio:login');
-assert(login.items.some(function (i) { return i.md && i.md.title === 'ABCD'; }), 'link code displayed');
+assert(login.type === 'slogin' && login.metadata.code === 'ABCD' && login.metadata.linkurl === 'https://link.stremio.com/ABCD', 'login page shows the code and the link');
+assert(/api\.qrserver\.com.*data=https%3A%2F%2Flink\.stremio\.com%2FABCD/.test(login.metadata.qr), 'QR code image for the link');
+assert(login.metadata.reset === 'Reset in 2:00', 'countdown text starts at 2:00');
+sandbox._timers.push(sandbox._timers.shift());
+sandbox._timers.shift()();   // the countdown tick (scheduled second)
+assert(/^Reset in \d:\d\d$/.test(login.metadata.reset), 'countdown text updates');
 sandbox._timers.shift()();
 assert(store.authKey === 'KEY123', 'authKey stored after approval');
 assert(login.redirected === 'stremio:start', 'redirects to board after login');
@@ -210,13 +215,13 @@ assert(vids.length === 4 && vids[0].type === 'video', 'torrent + direct streams 
 var vpT = JSON.parse(vids[0].url.substr(12));
 assert(/^torrent:video:magnet:\?xt=urn:btih:abcdef/.test(vpT.sources[0].url) && /m7idx=2/.test(vpT.sources[0].url), 'torrent source with fileIdx');
 assert(vids[0].md.title === '[4k] Heat.2160p.mkv', 'row title is quality + file name only');
-assert(vids[0].md.description === 'Seeds 55   |   12 GB', 'line under the title: seeders | size (no codec in this name)');
+assert(vids[0].md.description === 'Seeders: 55   |   12 GB', 'line under the title: seeders | size (no codec in this name)');
 assert(codecCheck('Movie.2020.1080p.BluRay.x265-GRP.mkv') === 'x265' && codecCheck('Movie.H.264.mp4') === 'x264' && codecCheck('Movie.HEVC.mkv') === 'x265' && codecCheck('plain.mkv') === '', 'codec detection');
 assert(vids[0].md.title.indexOf('Seeds') < 0, 'title no longer repeats the seeders line');
 var descOf = function (re) { var m = vids.filter(function (v) { return re.test((v.md || {}).title || ''); })[0]; return m && m.md.description; };
-assert(descOf(/Heat\.2160p/) === 'Seeds 55   |   12 GB', 'stream line: seeds | size (no codec in the name)');
-assert(descOf(/Movie\.2020/) === 'x265   |   Seeds 87   |   2.4 GB', 'stream line: codec | seeds | size (MediaFusion style text)');
-assert(descOf(/Plain\.Name/) === 'x264   |   Seeds 12   |   1.40 GB', 'stream line from addon fields (seeders, videoSize)');
+assert(descOf(/Heat\.2160p/) === 'Seeders: 55   |   12 GB', 'stream line: seeds | size (no codec in the name)');
+assert(descOf(/Movie\.2020/) === 'x265   |   Seeders: 87   |   2.4 GB', 'stream line: codec | seeds | size (MediaFusion style text)');
+assert(descOf(/Plain\.Name/) === 'x264   |   Seeders: 12   |   1.40 GB', 'stream line from addon fields (seeders, videoSize)');
 var subUrls = JSON.parse(vids[1].url.substr(12)).subtitles.map(function (x) { return x.url; });
 assert(subUrls.indexOf('https://s/a.srt') >= 0 && subUrls.length === subUrls.filter(function (u, i) { return subUrls.indexOf(u) === i; }).length, 'subtitle URLs are unique');
 var vpp = JSON.parse(vids[1].url.substr(12));
@@ -267,7 +272,7 @@ store.cfg_subLang = 'eng';
 assert(set2.items.some(function (i) { return /Preferred subtitles language:/.test((i.md || {}).title || '') && /pick:subLang/.test(i.url || ''); }), 'language settings open a list');
 var vers = open('stremio:settings');
 assert(vers.items[vers.items.length - 1].md.title === 'made by Akram AHED   |   Github: akram-vzx', 'credit line is the last line of the settings');
-assert(vers.items.some(function (i) { return /ps3mio v0\.9\.5/.test((i.md || {}).title || ''); }), 'version shown in settings');
+assert(vers.items.some(function (i) { return /ps3mio v0\.9\.6/.test((i.md || {}).title || ''); }), 'version shown in settings');
 var rf = open('stremio:refresh');
 assert(rf.redirected === 'stremio:start', 'refresh returns to board');
 var lo = open('stremio:logout');

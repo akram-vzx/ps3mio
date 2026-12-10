@@ -12,26 +12,11 @@ widget(container_y, {
       alpha: iir(isNavFocused() + isHovered(), 6);
     });
 
-    // title card: visible when the poster cannot be loaded
-    widget(image, {
-      margin: 0.2em;
-      source: "skin://icons/m7_posterhl.svg";
-      color: [0.14, 0.13, 0.19];
-    });
-    widget(label, {
-      align: center;
-      padding: 0.6em;
-      maxlines: 5;
-      size: 1.1em;
-      alpha: 0.6;
-      caption: $self.metadata.title;
-    });
-
     widget(image, {
       margin: 0.2em;
       aspectConstraint: true;
       cornerRadius: 14;
-      source: select(isError(), $self.metadata.iconAlt, $self.metadata.icon);
+      source: $self.metadata.icon ?? "skin://icons/ic_help_48px.svg";
     });
   });
 

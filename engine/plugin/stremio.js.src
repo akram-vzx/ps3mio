@@ -14,7 +14,7 @@
 
   var PFX = 'stremio:';
   var UA = 'ps3mio/0.3 (Stremio client)';
-  var VERSION = 'v0.9.5';
+  var VERSION = 'v0.9.6';
   var PLATFORM = 'ps3';   // the build patch sets 'android' for the Android test build
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
@@ -328,8 +328,7 @@
 
   function appendMeta(pg, m, fallbackType) {
     var type = m.type || fallbackType;
-    var md = { title: metaTitle(m), icon: img(m.poster || m.logo) };
-    if (md.icon) md.iconAlt = imgAlt(md.icon);
+    var md = { title: metaTitle(m), icon: posterUrl(img(m.poster || m.logo)) };
     var d = [];
     if (m.imdbRating) { md.rating = Math.round(parseFloat(m.imdbRating) * 10); d.push('IMDb ' + m.imdbRating); }
     if (m.genres && m.genres.length) d.push(clean(m.genres.join(', ')));
@@ -443,6 +442,8 @@
     return '';
   }
 
+  var streamSamples = 0;
+
   // Row layout: title = release / file name, line under it = codec | Seeds | Size
   function streamRow(a, s) {
     var nameLines = clean(mapEmoji(s.name || a.m.name)).split(/[\r\n]+/);
@@ -461,9 +462,13 @@
     if (/^(Seeds|Peers|Size|Src)\b/i.test(fname)) fname = '';
     if (fname.length > 110) fname = fname.substr(0, 107) + '...';
     var codec = codecOf(fname + ' ' + blob);
+    if (streamSamples < 4) {
+      streamSamples++;
+      console.log('stremio: stream sample: ' + JSON.stringify({ name: s.name, title: s.title, description: s.description, seeders: s.seeders, hints: bh }).substr(0, 420));
+    }
     var info = [];
     if (codec) info.push(codec);
-    if (seeders !== null && !isNaN(seeders)) info.push('Seeds ' + seeders);
+    if (seeders !== null && !isNaN(seeders)) info.push('Seeders: ' + seeders);
     if (size) info.push(size);
     var title = (qual ? '[' + qual + '] ' : '') + (fname || oneLine(nameLines[0] || a.m.name));
     return { title: title, description: info.join('   |   '), seeders: seeders, size: size, codec: codec };
@@ -694,8 +699,9 @@
   // ------------------------------------------------------------------
   // Some posters do not load in the player (image format / server answer). The skin then tries this URL:
   // the same picture converted to JPEG by a public image proxy.
-  function imgAlt(u) {
-    if (!u) return undefined;
+  function posterUrl(u) {
+    if (!u) return u;
+    if (PLATFORM !== 'android') return u;
     return 'https://wsrv.nl/?url=' + encodeURIComponent(String(u)) + '&output=jpg&q=85&w=420';
   }
 
@@ -703,10 +709,7 @@
     node.url = url;
     node.type = 'directory';
     node.metadata.title = title;
-    if (icon) {
-      node.metadata.icon = icon;
-      node.metadata.iconAlt = imgAlt(icon);
-    }
+    if (icon) node.metadata.icon = posterUrl(icon);
   }
 
   function writeRow(pg, idx, title, metas, fallbackType) {
@@ -942,7 +945,7 @@
     }
     var name = clean(meta.name || id);
     pg.metadata.title = name;
-    if (meta.poster) { pg.metadata.icon = img(meta.poster); pg.metadata.iconAlt = imgAlt(pg.metadata.icon); }
+    if (meta.poster) pg.metadata.icon = posterUrl(img(meta.poster));
     if (meta.logo) pg.metadata.logo = img(meta.logo);
     if (meta.background) pg.metadata.background = img(meta.background);
     var info = [];
@@ -1067,10 +1070,6 @@
     setNav(pg, 'slist', 'addons', T('addons'));
     pg.appendPassiveItem('separator', '', { title: T('addons_help') });
     pg.appendItem(PFX + 'refresh', 'directory', { title: T('sync') });
-    if (!st.authKey) {
-      pg.appendItem(PFX + 'login', 'directory', { title: T('phone_login') });
-      pg.appendItem(PFX + 'loginmail', 'directory', { title: T('email_login') });
-    }
     getAddons().forEach(function (a) {
       var res = [];
       (a.m.resources || []).forEach(function (r) { res.push(typeof r === 'string' ? r : r.name); });
@@ -1102,7 +1101,6 @@
       pg.appendItem(PFX + 'login', 'directory', { title: T('phone_login') });
       pg.appendItem(PFX + 'loginmail', 'directory', { title: T('email_login') });
     }
-    pg.appendItem(PFX + 'refresh', 'directory', { title: T('sync') });
     var sec = '';
     SETTINGS.forEach(function (s) {
       if (s.section !== sec) {
@@ -1187,36 +1185,60 @@
   // ------------------------------------------------------------------
   // Login: link code (phone / PC approves) and e-mail fallback
   // ------------------------------------------------------------------
+  var loginSession = 0;
+
   new page.Route('^stremio:login$', function (pg) {
-    setNav(pg, 'slist', 'settings', T('login'));
+    setNav(pg, 'slogin', 'settings', T('login'));
+    var sid = ++loginSession;
+    var code = '', expireAt = 0, started = Date.now();
+
+    // the code is valid for 2 minutes; a new one is created when it runs out
+    function newCode() {
+      var c = fetchJSON(cfg.link + '/api/v2/create?type=Create');
+      if (!c || !c.result || !c.result.code) return false;
+      code = String(c.result.code);
+      var link = String(c.result.link || cfg.link);
+      if (link.indexOf(code) < 0) link = link.replace(/\/+$/, '') + '/' + code;
+      pg.metadata.linkurl = link;
+      pg.metadata.code = code;
+      pg.metadata.qr = 'https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=0&ecc=H&color=000000&bgcolor=ffffff&data=' + enc(link);
+      expireAt = Date.now() + 120000;
+      return true;
+    }
+
     pg.loading = true;
-    var c = fetchJSON(cfg.link + '/api/v2/create?type=Create');
+    var ok = newCode();
     pg.loading = false;
-    if (!c || !c.result || !c.result.code) {
+    if (!ok) {
       pg.metadata.notice = T('link_fail') + (lastErr ? ' - ' + lastErr : '');
       return;
     }
-    var code = c.result.code;
-    pg.appendPassiveItem('separator', '', { title: T('link_1') });
-    pg.appendItem(PFX + 'login', 'directory', { title: String(c.result.link || 'https://link.stremio.com') });
-    pg.appendPassiveItem('separator', '', { title: T('link_2') });
-    pg.appendItem(PFX + 'login', 'directory', { title: String(code) });
-    pg.appendPassiveItem('separator', '', { title: T('link_wait') });
+    pg.metadata.reset = 'Reset in 2:00';
 
-    var tries = 0;
     function poll() {
-      tries++;
+      if (sid !== loginSession || Date.now() - started > 900000) return;
       var r = fetchJSON(cfg.link + '/api/v2/read?type=Read&code=' + enc(code));
       if (r && r.result && r.result.authKey) {
         st.authKey = r.result.authKey;
         var n = syncAddons();
         popup.notify(T('logged_ok') + (typeof n === 'number' ? ' - ' + T('synced') + ': ' + n : ''), 4);
+        loginSession++;
         pg.redirect(PFX + 'start');
         return;
       }
-      if (tries < 120) setTimeout(poll, 3000);
+      setTimeout(poll, 3000);
     }
+
+    function tick() {
+      if (sid !== loginSession || Date.now() - started > 900000) return;
+      var left = Math.max(0, Math.round((expireAt - Date.now()) / 1000));
+      if (left === 0 && newCode()) left = 120;
+      pg.metadata.reset = 'Reset in ' + Math.floor(left / 60) + ':' + (left % 60 < 10 ? '0' : '') + (left % 60);
+      setTimeout(tick, 1000);
+    }
+
     setTimeout(poll, 3000);
+    setTimeout(tick, 1000);
   });
 
   new page.Route('^stremio:loginmail$', function (pg) {
